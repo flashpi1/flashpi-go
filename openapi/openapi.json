@@ -3,7 +3,7 @@
   "paths": {
     "/v1/status": {
       "get": {
-        "description": "Public status of the Flashpi API: `operational` whenever the API answers. It reports no components and no SRI availability. Flashpi's status page, https://flashpi.com.ec/status, shows each component and the notices about incidents, maintenance and the SRI.",
+        "description": "Public status of the Flashpi API, `operational` whenever the API answers, and the availability of the SRI's web services per environment, which Flashpi checks every minute from its servers. Flashpi's status page, https://flashpi.com.ec/status, also shows the console, the docs and the notices about incidents and maintenance.",
         "operationId": "statusGet",
         "parameters": [
           {
@@ -6302,6 +6302,71 @@
       }
     },
     "schemas": {
+      "SriEnvironmentStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "operational",
+              "degraded",
+              "outage",
+              "unknown"
+            ],
+            "example": "operational",
+            "description": "`operational`: both web services answered in the latest check. `degraded`: they answered, the slower one in 3 seconds or more. `outage`: two checks in a row failed (no answer within 10 seconds, an HTTP error or an unexpected answer); while the SRI does not answer, Flashpi keeps the documents and retries them. `unknown`: no recent check (none answered yet, or the latest is more than 5 minutes old)."
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": "2026-11-27T19:02:11.000Z",
+            "description": "Since when `status` holds; null while it is `unknown`."
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": "2026-11-27T19:30:05.000Z",
+            "description": "When the latest check finished; null before the first one."
+          },
+          "latencyMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "example": 140,
+            "description": "The slower web service's answer time in the latest check, in milliseconds; null when the status is `outage` or `unknown`, or when the latest check failed."
+          }
+        },
+        "description": "Availability of one SRI environment's web services, as Flashpi checks them every minute from its servers: the reception service's WSDL and a query of the authorization service that creates nothing.",
+        "required": [
+          "status",
+          "since",
+          "checkedAt",
+          "latencyMs"
+        ]
+      },
+      "SriStatus": {
+        "type": "object",
+        "properties": {
+          "test": {
+            "$ref": "#/components/schemas/SriEnvironmentStatus"
+          },
+          "production": {
+            "$ref": "#/components/schemas/SriEnvironmentStatus"
+          }
+        },
+        "description": "Availability of the SRI per environment: `test` is the pruebas environment (documents of test keys), `production` the production one (documents of live keys).",
+        "required": [
+          "test",
+          "production"
+        ]
+      },
       "Status": {
         "type": "object",
         "properties": {
@@ -6311,12 +6376,21 @@
               "operational"
             ],
             "example": "operational",
-            "description": "Overall status of Flashpi."
+            "description": "Overall status of Flashpi: `operational` whenever the API answers."
+          },
+          "sri": {
+            "description": "Availability of the SRI's web services per environment.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SriStatus"
+              }
+            ]
           }
         },
-        "description": "Public status of the Flashpi API. Components and SRI notices are on the status page, https://flashpi.com.ec/status.",
+        "description": "Public status of the Flashpi API and of the SRI. The status page, https://flashpi.com.ec/status, also shows the console, the docs and the notices.",
         "required": [
-          "status"
+          "status",
+          "sri"
         ]
       },
       "ErrorCode": {
