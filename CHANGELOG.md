@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.3](https://github.com/flashpi1/flashpi-go/compare/v0.2.2...v0.2.3) (2026-12-01)
+
+
+### Bug fixes
+
+* **types:** add the billing error codes insufficient_credits and credits_frozen ([5a5cc27](https://github.com/flashpi1/flashpi-go/commit/5a5cc27af6cb43551f7c0620dbaf8a5ce7412aa6))
+* **types:** add the billing error codes insufficient_credits and credits_frozen ([768910a](https://github.com/flashpi1/flashpi-go/commit/768910a326e810df8ec52617df461d65e1b61f2f))
+
 ## [0.2.2](https://github.com/flashpi1/flashpi-go/compare/v0.2.1...v0.2.2) (2026-12-01)
 
 
