@@ -4,14 +4,27 @@
 package es
 
 import (
+	"errors"
+	"fmt"
 	"github.com/flashpi1/flashpi-go"
 )
 
 // Block06 is go block 06 of README.md.
 func Block06() error {
-	_, err := client.Invoices.Create(ctx, body, flashpi.WithIdempotencyKey("pedido-"+order.ID))
-	if err != nil {
-		return err
+	_, err := client.Invoices.Create(ctx, body)
+
+	var invalid *flashpi.UnprocessableEntityError
+	var apiErr *flashpi.APIError
+	switch {
+	case errors.As(err, &invalid):
+		fmt.Println(invalid.Code) // "validation_failed", "total_mismatch", ...
+		for _, field := range invalid.Errors {
+			fmt.Println(field.Field, field.Message)
+		}
+	case errors.As(err, &apiErr):
+		fmt.Println(apiErr.Status, apiErr.Code, apiErr.RequestID) // comparte RequestID con soporte
+	case err != nil:
+		return err // sin respuesta de la API: *flashpi.ConnectionError, *flashpi.TimeoutError, ...
 	}
 	return nil
 }

@@ -4,27 +4,19 @@
 package en
 
 import (
-	"errors"
 	"fmt"
 	"github.com/flashpi1/flashpi-go"
 )
 
 // Block05 is go block 05 of README.en.md.
 func Block05() error {
-	_, err := client.Invoices.Create(ctx, body)
-
-	var invalid *flashpi.UnprocessableEntityError
-	var apiErr *flashpi.APIError
-	switch {
-	case errors.As(err, &invalid):
-		fmt.Println(invalid.Code) // "validation_failed", "total_mismatch", ...
-		for _, field := range invalid.Errors {
-			fmt.Println(field.Field, field.Message)
-		}
-	case errors.As(err, &apiErr):
-		fmt.Println(apiErr.Status, apiErr.Code, apiErr.RequestID) // share RequestID with support
-	case err != nil:
-		return err // no answer from the API: *flashpi.ConnectionError, *flashpi.TimeoutError, ...
+	page, err := client.Documents.ListPage(ctx, &flashpi.DocumentListParams{Limit: new(50)})
+	for page != nil && err == nil {
+		fmt.Println(len(page.Data)) // the documents of this page
+		page, err = page.NextPage(ctx)
+	}
+	if err != nil {
+		return err
 	}
 	return nil
 }

@@ -5,20 +5,34 @@ package es
 
 import (
 	"fmt"
-	"github.com/flashpi1/flashpi-go"
+	"os"
 )
 
 // Block03 is go block 03 of README.md.
 func Block03() error {
-	params := &flashpi.DocumentListParams{
-		Status:        new(flashpi.DocumentStatusAuthorized),
-		IssueDateFrom: new("2026-11-01"),
+	document, err := client.Documents.Get(ctx, invoice.ID)
+	if err != nil {
+		return err
 	}
-	for document, err := range client.Documents.List(ctx, params) {
-		if err != nil {
-			return err
-		}
-		fmt.Println(document.AccessKey)
+	fmt.Println(document.Status)
+
+	xml, err := client.Documents.XML(ctx, invoice.ID)
+	if err != nil {
+		return err
+	}
+	fmt.Println(xml.Kind) // flashpi.DocumentXMLKindAuthorized cuando ya lo autorizó el SRI
+
+	pdf, err := client.Documents.PDF(ctx, invoice.ID) // el RIDE, en bytes
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(invoice.AccessKey+".pdf", pdf, 0o644); err != nil {
+		return err
+	}
+
+	// Reenvía RIDE y XML al correo del comprador.
+	if _, err := client.Documents.SendEmail(ctx, invoice.ID, nil); err != nil {
+		return err
 	}
 	return nil
 }
