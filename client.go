@@ -61,7 +61,7 @@ type Client struct {
 	// Events reads the events of documents, certificates and email sending.
 	Events *EventService
 
-	// Status reads the API's status.
+	// Status reads the API's status and the availability of the SRI.
 	Status *StatusService
 
 	engine *engine

@@ -192,10 +192,11 @@ func (s *EventService) Get(ctx context.Context, eventID string, options ...Reque
 	return event, nil
 }
 
-// StatusService reads the API's own status. See client.Status.
+// StatusService reads the API's own status and the availability of the SRI. See client.Status.
 type StatusService struct{ engine *engine }
 
-// Get reports whether Flashpi is operational.
+// Get reports whether Flashpi is operational and, in SRI, whether the SRI's web services answer
+// in its test and production environments, which Flashpi checks every minute.
 func (s *StatusService) Get(ctx context.Context, options ...RequestOption) (*Status, error) {
 	return fetch[Status](ctx, s.engine, &operation{method: http.MethodGet, path: "/v1/status", accept: jsonAccept}, options)
 }
