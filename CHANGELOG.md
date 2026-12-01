@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/flashpi1/flashpi-go/compare/v0.2.1...v0.2.2) (2026-12-01)
+
+
+### Bug fixes
+
+* **types:** sync the API contract of 2026-12-01 ([0013612](https://github.com/flashpi1/flashpi-go/commit/00136126b770989bb79c0bd5a8c8a80101c406c7))
+
 ## [0.2.1](https://github.com/flashpi1/flashpi-go/compare/v0.2.0...v0.2.1) (2026-11-25)
 
 
