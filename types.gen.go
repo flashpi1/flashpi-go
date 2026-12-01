@@ -1384,6 +1384,8 @@ const (
 	ErrorCodeSandboxNotEnabled              ErrorCode = "sandbox_not_enabled"
 	ErrorCodeDemoIssuerQuotaExceeded        ErrorCode = "demo_issuer_quota_exceeded"
 	ErrorCodeDemoIssuerUnavailable          ErrorCode = "demo_issuer_unavailable"
+	ErrorCodeInsufficientCredits            ErrorCode = "insufficient_credits"
+	ErrorCodeCreditsFrozen                  ErrorCode = "credits_frozen"
 	ErrorCodeAccountSuspended               ErrorCode = "account_suspended"
 )
 

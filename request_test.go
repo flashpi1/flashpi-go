@@ -349,7 +349,9 @@ func TestWhatIsRetried(t *testing.T) {
 	notRetried := []handler{
 		problem(400, "bad_request"),
 		problem(401, "invalid_api_key"),
+		problem(402, "insufficient_credits"),
 		problem(403, "key_read_only"),
+		problem(403, "credits_frozen"),
 		problem(404, "not_found"),
 		problem(409, "sequential_already_used"),
 		problem(422, "validation_failed"),
@@ -365,6 +367,18 @@ func TestWhatIsRetried(t *testing.T) {
 		if len(transport.all()) != 1 {
 			t.Errorf("case %d: %d requests", index, len(transport.all()))
 		}
+	}
+}
+
+func TestA402WithoutCreditsIsAnAPIErrorAndIsNotRetried(t *testing.T) {
+	client, transport, _ := testClient(t, problem(402, "insufficient_credits"))
+	_, err := client.Invoices.Create(context.Background(), invoiceBody)
+	apiErr := mustAs[*APIError](t, err)
+	if apiErr.Status != 402 || apiErr.Code != ErrorCodeInsufficientCredits {
+		t.Errorf("got %d %q, want 402 %q", apiErr.Status, apiErr.Code, ErrorCodeInsufficientCredits)
+	}
+	if len(transport.all()) != 1 {
+		t.Errorf("%d requests, want 1", len(transport.all()))
 	}
 }
 
