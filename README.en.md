@@ -110,6 +110,23 @@ the last payment may leave out `Amount`: Flashpi gives it what the other payment
 total (all of it when it is the only one). With several payments none can be zero
 (`zero_payment`).
 
+`client.Status.Get(ctx)` tells whether the API answers and, in `SRI`, how the SRI's web services
+are doing in test (`Test`) and production (`Production`), which Flashpi checks every minute:
+`operational`, `degraded` (the slower one answered in 3 seconds or more), `outage` (two checks in
+a row failed; Flashpi keeps the documents and retries them) or `unknown` (no recent check).
+`Since` says since when, `CheckedAt` when the latest check finished and `LatencyMs` how long it
+took.
+
+```go
+status, err := client.Status.Get(ctx)
+if err != nil {
+	return err
+}
+if sri := status.SRI.Production; sri.Status == flashpi.SRIEnvironmentStatusStatusOutage {
+	fmt.Println("The SRI's production services have not answered since", sri.Since)
+}
+```
+
 ## Documents
 
 ```go
@@ -413,6 +430,11 @@ uploads a certificate for the mode of the key you use only (test or live).
 An accepted certificate may carry `Warnings`: `ruc_mismatch`
 (`flashpi.CertificateWarningCodeRUCMismatch`) marks a test certificate that is not for the
 issuer's RUC, which signs test documents only and does not count for live API keys.
+
+When it is `ready`, `onboarding.Certificate.Holder` says whose signature it is: show its
+`CompanyName` as the company (the razón social; `nil` for a natural person) and `JobTitle` as the
+holder's job title (cargo). `Organization` is the certificate's O as it comes, and some
+certification authorities put their own name there.
 
 ## Optional fields and null
 

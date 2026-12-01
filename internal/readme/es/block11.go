@@ -4,23 +4,18 @@
 package es
 
 import (
-	"fmt"
 	"github.com/flashpi1/flashpi-go"
-	"os"
-	"time"
 )
 
 // Block11 is go block 11 of README.md.
 func Block11() error {
-	client, err := flashpi.NewClient(
-		flashpi.WithAPIKey(os.Getenv("FLASHPI_API_KEY")), // por defecto, la variable FLASHPI_API_KEY
-		flashpi.WithLanguage(flashpi.LanguageSpanish),    // idioma de los mensajes: inglés (por defecto) o español
-		flashpi.WithTimeout(60*time.Second),              // por intento (con waitForAuthorization, al menos la espera + 15 s)
-		flashpi.WithMaxRetries(2),                        // 0 desactiva los reintentos
-	)
+	_, err := client.Issuers.Update(ctx, issuerID, flashpi.UpdateIssuer{
+		TradeName:          flashpi.Null[string](), // borra el nombre comercial
+		SendEmailByDefault: new(false),
+		Branding:           &flashpi.IssuerBrandingInput{BrandColor: flashpi.NullableOf("#0C160D")},
+	})
 	if err != nil {
 		return err
 	}
-	fmt.Println(client) // muestra el ambiente y la URL, nunca la clave
 	return nil
 }

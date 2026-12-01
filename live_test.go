@@ -81,6 +81,9 @@ func TestLive(t *testing.T) {
 		if err != nil || status.Status != flashpi.StatusStatusOperational {
 			t.Fatalf("got %v %v", status, err)
 		}
+		if status.SRI.Test.Status == "" || status.SRI.Production.Status == "" {
+			t.Errorf("SRI = %+v", status.SRI)
+		}
 	})
 
 	t.Run("rejects an invalid invoice with field errors in Spanish", func(t *testing.T) {

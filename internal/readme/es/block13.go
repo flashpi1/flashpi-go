@@ -6,15 +6,19 @@ package es
 import (
 	"fmt"
 	"github.com/flashpi1/flashpi-go"
+	"time"
 )
 
 // Block13 is go block 13 of README.md.
 func Block13() error {
-	var response flashpi.Response
-	document, err := client.Documents.Get(ctx, documentID, flashpi.WithResponseInto(&response))
+	document, err := client.Documents.Get(ctx, documentID,
+		flashpi.WithTimeout(10*time.Second),
+		flashpi.WithLanguage(flashpi.LanguageSpanish),
+		flashpi.WithCorrelationID("pedido-42"),
+	)
 	if err != nil {
 		return err
 	}
-	fmt.Println(document.Status, response.StatusCode, response.RequestID)
+	fmt.Println(document.Status)
 	return nil
 }

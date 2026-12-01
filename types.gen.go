@@ -1797,8 +1797,17 @@ type IssuerOnboardingHolder struct {
 	// Common name (CN): the holder's name.
 	CommonName *string `json:"commonName"`
 
-	// Organization (O): usually the company of a legal representative.
+	// Organization (O) as the certificate's subject states it. Some CAs put their own name there:
+	// show companyName as the company.
 	Organization *string `json:"organization"`
+
+	// The company (razón social) the certificate states: where the issuing CA keeps it (its own
+	// field on older certificates, else the subject's O), never the CA's own name. Null for a
+	// natural person or when it is not known.
+	CompanyName *string `json:"companyName"`
+
+	// The holder's job title (cargo), when the certificate states it.
+	JobTitle *string `json:"jobTitle"`
 }
 
 // IssuerOnboardingIdentification: The identification the certificate carries: its RUC (`rucSource`
@@ -2212,19 +2221,68 @@ type RotateWebhookEndpointSecret struct {
 	PreviousSecretExpiresInHours *int `json:"previousSecretExpiresInHours,omitempty"`
 }
 
+// SRIEnvironmentStatus: Availability of one SRI environment's web services, as Flashpi checks them
+// every minute from its servers: the reception service's WSDL and a query of the authorization
+// service that creates nothing.
+type SRIEnvironmentStatus struct {
+	// `operational`: both web services answered in the latest check. `degraded`: they answered, the
+	// slower one in 3 seconds or more. `outage`: two checks in a row failed (no answer within 10
+	// seconds, an HTTP error or an unexpected answer); while the SRI does not answer, Flashpi keeps
+	// the documents and retries them. `unknown`: no recent check (none answered yet, or the latest
+	// is more than 5 minutes old).
+	Status SRIEnvironmentStatusStatus `json:"status"`
+
+	// Since when `status` holds; null while it is `unknown`. Format: date-time.
+	Since *time.Time `json:"since"`
+
+	// When the latest check finished; null before the first one. Format: date-time.
+	CheckedAt *time.Time `json:"checkedAt"`
+
+	// The slower web service's answer time in the latest check, in milliseconds; null when the
+	// status is `outage` or `unknown`, or when the latest check failed.
+	LatencyMs *int `json:"latencyMs"`
+}
+
+// SRIEnvironmentStatusStatus is a value of the API. `operational`: both web services answered in
+// the latest check. `degraded`: they answered, the slower one in 3 seconds or more. `outage`: two
+// checks in a row failed (no answer within 10 seconds, an HTTP error or an unexpected answer);
+// while the SRI does not answer, Flashpi keeps the documents and retries them. `unknown`: no recent
+// check (none answered yet, or the latest is more than 5 minutes old). The API may add values: keep
+// a default case.
+type SRIEnvironmentStatusStatus string
+
+// The values of SRIEnvironmentStatusStatus.
+const (
+	SRIEnvironmentStatusStatusOperational SRIEnvironmentStatusStatus = "operational"
+	SRIEnvironmentStatusStatusDegraded    SRIEnvironmentStatusStatus = "degraded"
+	SRIEnvironmentStatusStatusOutage      SRIEnvironmentStatusStatus = "outage"
+	SRIEnvironmentStatusStatusUnknown     SRIEnvironmentStatusStatus = "unknown"
+)
+
+// SRIStatus: Availability of the SRI per environment: `test` is the pruebas environment (documents
+// of test keys), `production` the production one (documents of live keys).
+type SRIStatus struct {
+	Test SRIEnvironmentStatus `json:"test"`
+
+	Production SRIEnvironmentStatus `json:"production"`
+}
+
 // SendDocumentEmail: No options yet: send an empty object or no body.
 type SendDocumentEmail struct {
 }
 
-// Status: Public status of the Flashpi API. Components and SRI notices are on the status page,
-// https://flashpi.com.ec/status.
+// Status: Public status of the Flashpi API and of the SRI. The status page,
+// https://flashpi.com.ec/status, also shows the console, the docs and the notices.
 type Status struct {
-	// Overall status of Flashpi.
+	// Overall status of Flashpi: `operational` whenever the API answers.
 	Status StatusStatus `json:"status"`
+
+	// Availability of the SRI's web services per environment.
+	SRI SRIStatus `json:"sri"`
 }
 
-// StatusStatus is a value of the API. Overall status of Flashpi. The API may add values: keep a
-// default case.
+// StatusStatus is a value of the API. Overall status of Flashpi: `operational` whenever the API
+// answers. The API may add values: keep a default case.
 type StatusStatus string
 
 // The values of StatusStatus.

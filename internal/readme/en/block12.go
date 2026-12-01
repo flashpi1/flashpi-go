@@ -6,19 +6,21 @@ package en
 import (
 	"fmt"
 	"github.com/flashpi1/flashpi-go"
+	"os"
 	"time"
 )
 
 // Block12 is go block 12 of README.en.md.
 func Block12() error {
-	document, err := client.Documents.Get(ctx, documentID,
-		flashpi.WithTimeout(10*time.Second),
-		flashpi.WithLanguage(flashpi.LanguageSpanish),
-		flashpi.WithCorrelationID("order-42"),
+	client, err := flashpi.NewClient(
+		flashpi.WithAPIKey(os.Getenv("FLASHPI_API_KEY")), // defaults to the FLASHPI_API_KEY variable
+		flashpi.WithLanguage(flashpi.LanguageSpanish),    // language of the messages: English (default) or Spanish
+		flashpi.WithTimeout(60*time.Second),              // per attempt (at least the SRI wait + 15 s with waitForAuthorization)
+		flashpi.WithMaxRetries(2),                        // 0 turns retries off
 	)
 	if err != nil {
 		return err
 	}
-	fmt.Println(document.Status)
+	fmt.Println(client) // shows the environment and the URL, never the key
 	return nil
 }

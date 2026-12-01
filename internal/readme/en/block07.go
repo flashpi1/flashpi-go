@@ -4,16 +4,14 @@
 package en
 
 import (
-	"errors"
 	"github.com/flashpi1/flashpi-go"
 )
 
 // Block07 is go block 07 of README.en.md.
 func Block07() error {
-	_, err := client.Invoices.Create(ctx, body)
-	var flashpiErr *flashpi.Error
-	if errors.As(err, &flashpiErr) && flashpiErr.IdempotencyKey != "" {
-		saveForRetry(body, flashpiErr.IdempotencyKey) // your retry queue
+	_, err := client.Invoices.Create(ctx, body, flashpi.WithIdempotencyKey("order-"+order.ID))
+	if err != nil {
+		return err
 	}
 	return nil
 }

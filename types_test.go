@@ -136,6 +136,100 @@ func TestACertificateWithWarnings(t *testing.T) {
 	}
 }
 
+func TestTheHolderOfAnOnboarding(t *testing.T) {
+	onboarding := func(id, holder string) string {
+		return `{"id":"` + id + `","status":"ready","expiresAt":"2026-12-07T12:00:00Z",
+			"certificate":{"serialNumber":"4f2a9c01","validFrom":"2026-01-05T00:00:00Z","validTo":"2028-01-05T00:00:00Z",
+			"issuingCa":{"code":"SECURITY_DATA","displayName":"Security Data"},"holder":` + holder + `,
+			"identification":{"ruc":"1790012345001","rucSource":"certificate","cedula":"1712345678"}},
+			"createdAt":"2026-12-01T12:00:00Z","updatedAt":"2026-12-01T12:00:00Z"}`
+	}
+	client, transport, _ := testClient(t,
+		// A legal representative whose CA put its own name in the subject's O.
+		respond(200, onboarding("o1", `{"commonName":"JUAN CARLOS PEREZ LOPEZ","organization":"SECURITY DATA S.A.",
+			"companyName":"SUPERMERCADOS LA PRADERA S.A.","jobTitle":"REPRESENTANTE LEGAL"}`)),
+		// A natural person: no company and no job title.
+		respond(200, onboarding("o2", `{"commonName":"MARIA JOSE ANDRADE","organization":null,"companyName":null,"jobTitle":null}`)),
+	)
+	ctx := context.Background()
+	got, err := client.IssuerOnboardings.Get(ctx, "o1")
+	if err != nil || got.Certificate == nil {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	holder := got.Certificate.Holder
+	if holder.CompanyName == nil || *holder.CompanyName != "SUPERMERCADOS LA PRADERA S.A." {
+		t.Errorf("CompanyName = %v", holder.CompanyName)
+	}
+	if holder.JobTitle == nil || *holder.JobTitle != "REPRESENTANTE LEGAL" {
+		t.Errorf("JobTitle = %v", holder.JobTitle)
+	}
+	if holder.Organization == nil || *holder.Organization != "SECURITY DATA S.A." || *holder.CommonName != "JUAN CARLOS PEREZ LOPEZ" {
+		t.Errorf("holder = %+v", holder)
+	}
+	got, err = client.IssuerOnboardings.Get(ctx, "o2")
+	if err != nil || got.Certificate == nil {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if holder := got.Certificate.Holder; holder.CompanyName != nil || holder.JobTitle != nil || holder.Organization != nil {
+		t.Errorf("holder = %+v", holder)
+	}
+	if got := transport.all()[1].URL; got != testBaseURL+"/v1/issuer-onboardings/o2" {
+		t.Errorf("URL = %s", got)
+	}
+}
+
+func TestTheSRIStatus(t *testing.T) {
+	client, _, _ := testClient(t,
+		respond(200, `{"status":"operational","sri":{
+			"test":{"status":"operational","since":"2026-11-29T03:36:39.705Z","checkedAt":"2026-12-01T11:59:49.112Z","latencyMs":462},
+			"production":{"status":"outage","since":"2026-12-01T11:40:00Z","checkedAt":"2026-12-01T11:59:49.237Z","latencyMs":null}}}`),
+		respond(200, `{"status":"operational","sri":{
+			"test":{"status":"unknown","since":null,"checkedAt":null,"latencyMs":null},
+			"production":{"status":"x_new","since":"2026-12-01T11:00:00Z","checkedAt":"2026-12-01T11:59:00Z","latencyMs":5}}}`),
+	)
+	ctx := context.Background()
+	status, err := client.Status.Get(ctx)
+	if err != nil || status.Status != StatusStatusOperational {
+		t.Fatalf("got %+v %v", status, err)
+	}
+	test := status.SRI.Test
+	if test.Status != SRIEnvironmentStatusStatusOperational || test.LatencyMs == nil || *test.LatencyMs != 462 {
+		t.Errorf("Test = %+v", test)
+	}
+	if test.Since == nil || !test.Since.Equal(time.Date(2026, 11, 29, 3, 36, 39, 705_000_000, time.UTC)) {
+		t.Errorf("Since = %v", test.Since)
+	}
+	if test.CheckedAt == nil || !test.CheckedAt.Equal(time.Date(2026, 12, 1, 11, 59, 49, 112_000_000, time.UTC)) {
+		t.Errorf("CheckedAt = %v", test.CheckedAt)
+	}
+	if production := status.SRI.Production; production.Status != SRIEnvironmentStatusStatusOutage || production.LatencyMs != nil || production.Since == nil {
+		t.Errorf("Production = %+v", production)
+	}
+	status, err = client.Status.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Before the first check (or after 5 minutes without one) the status is unknown, without times.
+	if test := status.SRI.Test; test.Status != SRIEnvironmentStatusStatusUnknown || test.Since != nil || test.CheckedAt != nil || test.LatencyMs != nil {
+		t.Errorf("Test = %+v", test)
+	}
+	// A status this version does not know is kept as it came.
+	if status.SRI.Production.Status != "x_new" {
+		t.Errorf("Production = %+v", status.SRI.Production)
+	}
+	for value, want := range map[string]SRIEnvironmentStatusStatus{
+		"operational": SRIEnvironmentStatusStatusOperational,
+		"degraded":    SRIEnvironmentStatusStatusDegraded,
+		"outage":      SRIEnvironmentStatusStatusOutage,
+		"unknown":     SRIEnvironmentStatusStatusUnknown,
+	} {
+		var environment SRIEnvironmentStatus
+		if err := json.Unmarshal([]byte(`{"status":"`+value+`","since":null,"checkedAt":null,"latencyMs":null}`), &environment); err != nil || environment.Status != want {
+			t.Errorf("%s: got %+v %v", value, environment, err)
+		}
+	}
+}
+
 func TestTheQueryOfEveryParams(t *testing.T) {
 	cases := []struct {
 		values url.Values

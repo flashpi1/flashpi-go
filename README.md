@@ -109,6 +109,23 @@ En facturas, notas de débito, liquidaciones de compra y los documentos de suste
 retención, el último pago puede ir sin `Amount`: Flashpi le pone lo que los demás pagos dejan del
 total (todo, si es el único). Con varios pagos, ninguno puede ser 0 (`zero_payment`).
 
+`client.Status.Get(ctx)` dice si la API responde y, en `SRI`, cómo están los servicios web del SRI
+en pruebas (`Test`) y en producción (`Production`), que Flashpi revisa cada minuto:
+`operational`, `degraded` (el más lento respondió en 3 segundos o más), `outage` (fallaron dos
+revisiones seguidas; Flashpi guarda los documentos y los reintenta) o `unknown` (sin una revisión
+reciente). `Since` dice desde cuándo, `CheckedAt` cuándo terminó la última revisión y `LatencyMs`
+cuánto tardó.
+
+```go
+status, err := client.Status.Get(ctx)
+if err != nil {
+	return err
+}
+if sri := status.SRI.Production; sri.Status == flashpi.SRIEnvironmentStatusStatusOutage {
+	fmt.Println("El SRI de producción no responde desde", sri.Since)
+}
+```
+
 ## Documentos
 
 ```go
@@ -411,6 +428,11 @@ certificado solo para el modo de la clave que usas (pruebas o producción).
 Un certificado aceptado puede traer avisos en `Warnings`: `ruc_mismatch`
 (`flashpi.CertificateWarningCodeRUCMismatch`) marca un certificado de pruebas que no es del RUC
 del emisor, que firma solo documentos de prueba y no sirve para las claves de producción.
+
+Cuando está `ready`, `onboarding.Certificate.Holder` dice de quién es la firma: muestra su
+`CompanyName` como la empresa (la razón social; `nil` para una persona natural) y `JobTitle` como
+el cargo del titular. `Organization` es el O del certificado tal como viene, y algunas entidades
+de certificación ponen ahí su propio nombre.
 
 ## Campos opcionales y null
 
