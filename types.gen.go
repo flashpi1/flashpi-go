@@ -1384,8 +1384,6 @@ const (
 	ErrorCodeSandboxNotEnabled              ErrorCode = "sandbox_not_enabled"
 	ErrorCodeDemoIssuerQuotaExceeded        ErrorCode = "demo_issuer_quota_exceeded"
 	ErrorCodeDemoIssuerUnavailable          ErrorCode = "demo_issuer_unavailable"
-	ErrorCodeInsufficientCredits            ErrorCode = "insufficient_credits"
-	ErrorCodeCreditsFrozen                  ErrorCode = "credits_frozen"
 	ErrorCodeAccountSuspended               ErrorCode = "account_suspended"
 )
 
@@ -1851,6 +1849,8 @@ type IssuerOnboardingPrefill struct {
 
 	TradeName *string `json:"tradeName"`
 
+	// The SRI's head office address, else the address the certificate states (with its city), when
+	// the SRI gives none.
 	HeadOfficeAddress *string `json:"headOfficeAddress"`
 
 	TaxProfile IssuerOnboardingPrefillTaxProfile `json:"taxProfile"`
