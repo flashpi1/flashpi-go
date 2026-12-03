@@ -55,7 +55,7 @@ docker run --rm -v "$PWD":/src -w /src golang:1.26 go test -race ./...
   params (a pointer, `nil` for none), then `...RequestOption`. Lists have `List` (an
   `iter.Seq2`) and `ListPage`. Methods mirror the API: `Create`, `List`, `ListPage`, `Get`,
   `Update`, `Delete`, then actions named after the operation (`SendEmail`, `RotateSecret`,
-  `Replay`, ...).
+  `Replay`, `DownloadLink`, ...).
 - Every error the SDK returns is one of its error types, never a bare error of another package.
 
 ## The API contract

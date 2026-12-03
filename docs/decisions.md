@@ -8,6 +8,42 @@ unless an entry says otherwise. Entries marked as the owner's were taken with th
 product owner; the others were chosen while porting, after the Python SDK where the owner had
 not decided, and are listed so they can be confirmed or changed before 1.0.
 
+## 2026-12-03: bulk exports and deleting a certificate
+
+### The owner's decisions (2026-12-02)
+
+- **`client.Exports.DownloadLink(ctx, exportID)`** returns only the link, as the API does: a
+  `*flashpi.ExportDownload` (`URL`, `ExpiresAt`, `Filename`). No method fetches the ZIP. The
+  READMEs show how to fetch it with a plain `net/http` request **without** the Authorization
+  header (the storage refuses a second kind of authentication, and the API key must never go to
+  it), and say that a link lasts 5 minutes, so you ask for a new one whenever you need it.
+- **No helper that waits for an export.** The READMEs say to use the `export.completed` and
+  `export.failed` webhooks, or `client.Exports.Get`.
+- **`client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)`** returns the deleted
+  `*flashpi.Certificate` (status `deleted`, `DeletedAt`), as the API answers it, unlike the
+  other `Delete` methods, which return only an error.
+
+### Chosen while porting (to confirm)
+
+- **The rest of the export service** follows the other resources: `Create(ctx, body)` with a
+  `flashpi.CreateExport` value and the automatic Idempotency-Key of every POST, `List` and
+  `ListPage` with `*flashpi.ExportListParams`, `Get(ctx, exportID)`. The service is
+  `client.Exports` (`ExportService`, in `services.go`).
+- **A certificate's DELETE retried after a lost answer and answered 404 is a 404.** The other
+  deletes count it as done (an earlier attempt deleted the resource); deleting a deleted
+  certificate answers it again, so a 404 there is real, and there would be no certificate to
+  return. A 503 `service_unavailable` (deleted, but the .p12 still has to be erased) is retried
+  like any 5xx, which finishes it.
+- **`format: int64` integers are `int64`.** The generator makes an integer with that format an
+  `int64` (today only `Export.sizeBytes`, the size of the ZIP, which can pass 2 GiB): `int` has 32
+  bits on 32-bit platforms. Other integers stay `int`.
+- **`ExportStatus`** is a shared value set (`Export.status` and the `status` filter of the list),
+  like `DocumentStatus`; the 409 `export_in_progress`, `export_not_ready` and
+  `certificate_in_use` come as `*flashpi.ConflictError` and the 410 `export_expired` as an
+  `*flashpi.APIError` (410 has no type of its own); none is retried.
+- **Events.** `*flashpi.ExportEvent` (`export.completed`, `export.failed`) joins the `Event`
+  union, and `certificate.deleted` is a `*flashpi.CertificateEvent`, both as the contract says.
+
 ## 2026-11-13: the Go SDK
 
 ### The owner's decisions
@@ -149,7 +185,8 @@ not decided, and are listed so they can be confirmed or changed before 1.0.
   `RIMPERegime`, `IssuingCA`, `SHA256Fingerprint`, `TaxTypeVAT`), and `EventThin` is `ThinEvent`.
   Twelve value sets that several schemas repeat get one type each (`Environment`,
   `DocumentStatus`, `DocumentType`, `EventType`, `EnabledEvent`, `IDType`, `PaymentMethod`,
-  `PayloadMode`, `RIDEStatus`, `RIMPERegime`, `TaxType`, `WebhookDeliveryStatus`), matched by
+  `PayloadMode`, `RIDEStatus`, `RIMPERegime`, `TaxType`, `WebhookDeliveryStatus`; thirteen with
+  `ExportStatus` since 2026-12-03), matched by
   their values and by the path of every member that uses them (`sharedEnums`): a listed member
   whose values change, an unlisted member with a shared set's values, or a listed member that is
   gone stops the generator, so a contract change never renames a member's type silently. The
