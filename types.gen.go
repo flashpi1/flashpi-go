@@ -99,7 +99,9 @@ const (
 )
 
 // Certificate: An issuer's .p12 signing certificate. Flashpi checks the upload asynchronously
-// (`processing`, then `accepted` or `rejected`); the file and its password are never returned.
+// (`processing`, then `accepted` or `rejected`); the file and its password are never returned. A
+// deleted certificate (`deleted`) keeps its public data, so the documents it signed stay
+// explainable, and never signs again.
 type Certificate struct {
 	// Format: uuid.
 	ID string `json:"id"`
@@ -115,6 +117,8 @@ type Certificate struct {
 	// onboarding (POST /v1/issuer-onboardings). False for one uploaded for one mode.
 	AllModes bool `json:"allModes"`
 
+	// `deleted`: deleted by the customer. Its .p12 and password are gone; the certificate never
+	// signs again and its revocation is not checked anymore.
 	Status CertificateStatus `json:"status"`
 
 	// Whether it signs documents now: accepted, within its validity and not blocked.
@@ -147,6 +151,9 @@ type Certificate struct {
 	// Warnings about an accepted certificate (empty when there are none). A test certificate that
 	// is not for the issuer's RUC is accepted with `ruc_mismatch`.
 	Warnings []CertificateWarning `json:"warnings"`
+
+	// When it was deleted (status `deleted`); null otherwise. Format: date-time.
+	DeletedAt *time.Time `json:"deletedAt"`
 
 	// Format: date-time.
 	CreatedAt time.Time `json:"createdAt"`
@@ -183,6 +190,7 @@ const (
 	CertificateEventTypeCertificateBlocked     CertificateEventType = "certificate.blocked"
 	CertificateEventTypeCertificateRevoked     CertificateEventType = "certificate.revoked"
 	CertificateEventTypeCertificateReactivated CertificateEventType = "certificate.reactivated"
+	CertificateEventTypeCertificateDeleted     CertificateEventType = "certificate.deleted"
 )
 
 // CertificateListParams holds the query of certificatesList (GET
@@ -259,8 +267,9 @@ const (
 	CertificateRevocationStatusRevoked CertificateRevocationStatus = "revoked"
 )
 
-// CertificateStatus is a value of the API. One of the constants below. The API may add values: keep
-// a default case.
+// CertificateStatus is a value of the API. `deleted`: deleted by the customer. Its .p12 and
+// password are gone; the certificate never signs again and its revocation is not checked anymore.
+// The API may add values: keep a default case.
 type CertificateStatus string
 
 // The values of CertificateStatus.
@@ -268,6 +277,7 @@ const (
 	CertificateStatusProcessing CertificateStatus = "processing"
 	CertificateStatusAccepted   CertificateStatus = "accepted"
 	CertificateStatusRejected   CertificateStatus = "rejected"
+	CertificateStatusDeleted    CertificateStatus = "deleted"
 )
 
 // CertificateWarning: Something to fix about an accepted certificate that does not stop it signing.
@@ -433,6 +443,21 @@ type CreateEstablishment struct {
 
 	// Address of the establishment (dirección del establecimiento).
 	Address string `json:"address"`
+}
+
+// CreateExport: Exports one issuer's documents of the API key's mode issued between two dates: a
+// ZIP with the authorized XML and the RIDE (PDF) of each authorized document and an index CSV.
+// Issue dates are calendar dates in Ecuador (UTC-5), both inclusive: at most one year (`2025-01-01`
+// to `2025-12-31`), `issueDateFrom` on or before `issueDateTo`, and none after today.
+type CreateExport struct {
+	// The issuer whose documents are exported. Format: uuid.
+	IssuerID string `json:"issuerId"`
+
+	// First issue date (inclusive). Format: date.
+	IssueDateFrom string `json:"issueDateFrom"`
+
+	// Last issue date (inclusive). Format: date.
+	IssueDateTo string `json:"issueDateTo"`
 }
 
 // CreateInvoice: An invoice (factura). Send quantities, prices and tax rates; Flashpi computes the
@@ -1302,6 +1327,7 @@ const (
 	EnabledEventCertificateBlocked           EnabledEvent = "certificate.blocked"
 	EnabledEventCertificateRevoked           EnabledEvent = "certificate.revoked"
 	EnabledEventCertificateReactivated       EnabledEvent = "certificate.reactivated"
+	EnabledEventCertificateDeleted           EnabledEvent = "certificate.deleted"
 	EnabledEventDocumentRIDEGenerated        EnabledEvent = "document.ride.generated"
 	EnabledEventDocumentRIDEFailed           EnabledEvent = "document.ride.failed"
 	EnabledEventDocumentEmailSent            EnabledEvent = "document.email.sent"
@@ -1311,6 +1337,8 @@ const (
 	EnabledEventDocumentEmailFailed          EnabledEvent = "document.email.failed"
 	EnabledEventAccountEmailPaused           EnabledEvent = "account.email_paused"
 	EnabledEventAccountEmailResumed          EnabledEvent = "account.email_resumed"
+	EnabledEventExportCompleted              EnabledEvent = "export.completed"
+	EnabledEventExportFailed                 EnabledEvent = "export.failed"
 	EnabledEventAll                          EnabledEvent = "*"
 )
 
@@ -1358,6 +1386,7 @@ const (
 	ErrorCodeEstablishmentAlreadyExists     ErrorCode = "establishment_already_exists"
 	ErrorCodeEmissionPointAlreadyExists     ErrorCode = "emission_point_already_exists"
 	ErrorCodeResourceInUse                  ErrorCode = "resource_in_use"
+	ErrorCodeCertificateInUse               ErrorCode = "certificate_in_use"
 	ErrorCodeIssuerOnboardingNotReady       ErrorCode = "issuer_onboarding_not_ready"
 	ErrorCodeIssuerOnboardingExpired        ErrorCode = "issuer_onboarding_expired"
 	ErrorCodeIssuerOnboardingCompleted      ErrorCode = "issuer_onboarding_completed"
@@ -1376,6 +1405,9 @@ const (
 	ErrorCodeEmailSendingPaused             ErrorCode = "email_sending_paused"
 	ErrorCodeTestRecipientNotAllowed        ErrorCode = "test_recipient_not_allowed"
 	ErrorCodePlatformEmailLimitReached      ErrorCode = "platform_email_limit_reached"
+	ErrorCodeExportInProgress               ErrorCode = "export_in_progress"
+	ErrorCodeExportNotReady                 ErrorCode = "export_not_ready"
+	ErrorCodeExportExpired                  ErrorCode = "export_expired"
 	ErrorCodeWebhookEndpointDisabled        ErrorCode = "webhook_endpoint_disabled"
 	ErrorCodeWebhookEndpointAlreadyVerified ErrorCode = "webhook_endpoint_already_verified"
 	ErrorCodeWebhookEndpointNotVerified     ErrorCode = "webhook_endpoint_not_verified"
@@ -1437,8 +1469,9 @@ func (p *EstablishmentListParams) values() url.Values {
 }
 
 // Event is what happened to a resource, as client.Events returns it: one of *DocumentEvent,
-// *CertificateEvent or *AccountEvent, or an *UnknownEvent for a type this version of the SDK does
-// not know. Use a type switch. A webhook endpoint receives a WebhookEvent: see UnwrapWebhook.
+// *CertificateEvent, *AccountEvent or *ExportEvent, or an *UnknownEvent for a type this version of
+// the SDK does not know. Use a type switch. A webhook endpoint receives a WebhookEvent: see
+// UnwrapWebhook.
 type Event interface {
 	WebhookEvent
 	isEvent()
@@ -1471,6 +1504,15 @@ func (e *AccountEvent) Info() EventInfo {
 	return EventInfo{ID: e.ID, Type: EventType(e.Type), Environment: e.Environment, CreatedAt: e.CreatedAt}
 }
 
+func (*ExportEvent) isEvent() {}
+
+func (*ExportEvent) isWebhookEvent() {}
+
+// Info returns what every event has: its id, type, environment and creation time.
+func (e *ExportEvent) Info() EventInfo {
+	return EventInfo{ID: e.ID, Type: EventType(e.Type), Environment: e.Environment, CreatedAt: e.CreatedAt}
+}
+
 // decodeEvent decodes an event of the API into its type, from its type member.
 func decodeEvent(data []byte) (Event, error) {
 	var head struct {
@@ -1483,10 +1525,12 @@ func decodeEvent(data []byte) (Event, error) {
 	switch head.Discriminant {
 	case "invoice.authorized", "invoice.rejected", "purchase_settlement.authorized", "purchase_settlement.rejected", "credit_note.authorized", "credit_note.rejected", "debit_note.authorized", "debit_note.rejected", "waybill.authorized", "waybill.rejected", "withholding.authorized", "withholding.rejected", "document.ride.generated", "document.ride.failed", "document.email.sent", "document.email.delivered", "document.email.bounced", "document.email.complained", "document.email.failed":
 		event = new(DocumentEvent)
-	case "certificate.verified", "certificate.pending", "certificate.blocked", "certificate.revoked", "certificate.reactivated":
+	case "certificate.verified", "certificate.pending", "certificate.blocked", "certificate.revoked", "certificate.reactivated", "certificate.deleted":
 		event = new(CertificateEvent)
 	case "account.email_paused", "account.email_resumed":
 		event = new(AccountEvent)
+	case "export.completed", "export.failed":
+		event = new(ExportEvent)
 	default:
 		event = new(UnknownEvent)
 	}
@@ -1568,6 +1612,7 @@ const (
 	EventTypeCertificateBlocked           EventType = "certificate.blocked"
 	EventTypeCertificateRevoked           EventType = "certificate.revoked"
 	EventTypeCertificateReactivated       EventType = "certificate.reactivated"
+	EventTypeCertificateDeleted           EventType = "certificate.deleted"
 	EventTypeDocumentRIDEGenerated        EventType = "document.ride.generated"
 	EventTypeDocumentRIDEFailed           EventType = "document.ride.failed"
 	EventTypeDocumentEmailSent            EventType = "document.email.sent"
@@ -1577,6 +1622,160 @@ const (
 	EventTypeDocumentEmailFailed          EventType = "document.email.failed"
 	EventTypeAccountEmailPaused           EventType = "account.email_paused"
 	EventTypeAccountEmailResumed          EventType = "account.email_resumed"
+	EventTypeExportCompleted              EventType = "export.completed"
+	EventTypeExportFailed                 EventType = "export.failed"
+)
+
+// Export: A bulk export of one issuer's documents of one mode, by issue date. Flashpi builds it in
+// the background (`queued`, then `processing`); once `completed`, GET /v1/exports/{id}/download
+// gives a short-lived link to its ZIP for 7 days, after which it is `expired`. The
+// `export.completed` and `export.failed` events report the outcome.
+type Export struct {
+	// Format: uuid.
+	ID string `json:"id"`
+
+	// Format: uuid.
+	IssuerID string `json:"issuerId"`
+
+	// Mode of the documents.
+	Environment Environment `json:"environment"`
+
+	// `queued` (waiting to be built), `processing` (being built; see `processedCount`), `completed`
+	// (the ZIP is ready until `expiresAt`), `failed` (see `failureCode`; create another export) or
+	// `expired` (the ZIP was deleted 7 days after it was built).
+	Status ExportStatus `json:"status"`
+
+	// Format: date.
+	IssueDateFrom string `json:"issueDateFrom"`
+
+	// Format: date.
+	IssueDateTo string `json:"issueDateTo"`
+
+	// Documents of the issuer, mode and dates in any status (the rows of index.csv); null until the
+	// build starts.
+	DocumentCount *int `json:"documentCount"`
+
+	// Documents the build went through so far (progress while `processing`).
+	ProcessedCount int `json:"processedCount"`
+
+	// Authorized XML files in the ZIP; null until completed.
+	XMLCount *int `json:"xmlCount"`
+
+	// RIDE PDFs in the ZIP; null until completed. A document whose RIDE is missing has its XML
+	// only, and index.csv says why.
+	PDFCount *int `json:"pdfCount"`
+
+	// Size of the ZIP in bytes; null until completed. Format: int64.
+	SizeBytes *int64 `json:"sizeBytes"`
+
+	// Why it `failed`: `build_failed` (the ZIP could not be built after 3 attempts); null
+	// otherwise.
+	FailureCode *string `json:"failureCode"`
+
+	// Format: date-time.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// When the current (or last) build started. Format: date-time.
+	StartedAt *time.Time `json:"startedAt"`
+
+	// Format: date-time.
+	CompletedAt *time.Time `json:"completedAt"`
+
+	// Until when the ZIP can be downloaded (7 days); null until completed. Format: date-time.
+	ExpiresAt *time.Time `json:"expiresAt"`
+}
+
+// ExportDownload: A link to download the ZIP of a completed export, straight from storage. It works
+// for 5 minutes (a download that started finishes); ask for a new one whenever you need it. Send no
+// Authorization header with it.
+type ExportDownload struct {
+	// Format: uri.
+	URL string `json:"url"`
+
+	// When the link stops working. Format: date-time.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// The name the ZIP downloads as.
+	Filename string `json:"filename"`
+}
+
+// ExportEvent: An event about a bulk export of an issuer's documents: `data` is the Export as the
+// API returned it when the event happened (texts in English).
+type ExportEvent struct {
+	// Format: uuid.
+	ID string `json:"id"`
+
+	Type ExportEventType `json:"type"`
+
+	// Mode of the resource.
+	Environment Environment `json:"environment"`
+
+	// Format: date-time.
+	CreatedAt time.Time `json:"createdAt"`
+
+	Data Export `json:"data"`
+}
+
+// ExportEventType is a value of the API. One of the constants below. The API may add values: keep a
+// default case.
+type ExportEventType string
+
+// The values of ExportEventType.
+const (
+	ExportEventTypeExportCompleted ExportEventType = "export.completed"
+	ExportEventTypeExportFailed    ExportEventType = "export.failed"
+)
+
+// ExportListParams holds the query of exportsList (GET /v1/exports). Nil members are not sent.
+// Limit is the size of each page: List walks every page, so break out of the loop to stop early.
+type ExportListParams struct {
+	// Maximum number of items to return. Default: 20.
+	Limit *int
+
+	// The `pagination.nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string
+
+	// Only exports of this issuer. Format: uuid.
+	IssuerID *string
+
+	// Only exports in this status.
+	Status *ExportStatus
+}
+
+// values is the query string of p, without the members that are nil.
+func (p *ExportListParams) values() url.Values {
+	query := url.Values{}
+	if p == nil {
+		return query
+	}
+	if p.Limit != nil {
+		query.Set("limit", strconv.Itoa(*p.Limit))
+	}
+	if p.Cursor != nil {
+		query.Set("cursor", *p.Cursor)
+	}
+	if p.IssuerID != nil {
+		query.Set("issuerId", *p.IssuerID)
+	}
+	if p.Status != nil {
+		query.Set("status", string(*p.Status))
+	}
+	return query
+}
+
+// ExportStatus is a value of the API. `queued` (waiting to be built), `processing` (being built;
+// see `processedCount`), `completed` (the ZIP is ready until `expiresAt`), `failed` (see
+// `failureCode`; create another export) or `expired` (the ZIP was deleted 7 days after it was
+// built). The API may add values: keep a default case.
+type ExportStatus string
+
+// The values of ExportStatus.
+const (
+	ExportStatusQueued     ExportStatus = "queued"
+	ExportStatusProcessing ExportStatus = "processing"
+	ExportStatusCompleted  ExportStatus = "completed"
+	ExportStatusFailed     ExportStatus = "failed"
+	ExportStatusExpired    ExportStatus = "expired"
 )
 
 // FieldError is a schema of the API.
@@ -1851,6 +2050,8 @@ type IssuerOnboardingPrefill struct {
 
 	TradeName *string `json:"tradeName"`
 
+	// The SRI's head office address, else the address the certificate states (with its city), when
+	// the SRI gives none.
 	HeadOfficeAddress *string `json:"headOfficeAddress"`
 
 	TaxProfile IssuerOnboardingPrefillTaxProfile `json:"taxProfile"`
