@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// Block12 is go block 12 of README.en.md.
-func Block12() error {
+// Block16 is go block 16 of README.en.md.
+func Block16() error {
 	client, err := flashpi.NewClient(
 		flashpi.WithAPIKey(os.Getenv("FLASHPI_API_KEY")), // defaults to the FLASHPI_API_KEY variable
 		flashpi.WithLanguage(flashpi.LanguageSpanish),    // language of the messages: English (default) or Spanish

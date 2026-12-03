@@ -5,8 +5,9 @@ Ecuador, para Go.
 
 [English](https://github.com/flashpi1/flashpi-go/blob/main/README.en.md)
 
-- Las 45 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo),
-  emisores con establecimientos, puntos de emisión y certificados .p12, webhooks y eventos.
+- Las 50 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo,
+  exportación masiva), emisores con establecimientos, puntos de emisión y certificados .p12,
+  webhooks y eventos.
 - Structs generados del documento OpenAPI de la API: tu editor y el compilador conocen cada
   campo.
 - `context.Context` en cada llamada, listas que se recorren con `range` y errores que se revisan
@@ -190,6 +191,78 @@ Los filtros usan los nombres de la API (`IssueDateFrom`, `IssuerID`), y `nil` si
 filtros. `Limit` es el tamaño de cada página: `List` recorre todas, así que sal del `for` con
 `break` cuando tengas lo que buscabas.
 
+## Exportaciones
+
+Una exportación junta en un ZIP el XML autorizado y el RIDE (PDF) de cada documento autorizado de
+un emisor emitido entre dos fechas (como máximo un año, fechas de calendario de Ecuador), más un
+`index.csv` con una fila por cada documento de esas fechas, en cualquier estado. Exporta los
+documentos del modo de tu clave (pruebas o producción) y no consume créditos.
+
+```go
+export, err := client.Exports.Create(ctx, flashpi.CreateExport{
+	IssuerID:      issuerID,
+	IssueDateFrom: "2026-11-01",
+	IssueDateTo:   "2026-11-30",
+})
+if err != nil {
+	return err
+}
+fmt.Println(export.ID, export.Status) // flashpi.ExportStatusQueued
+```
+
+Flashpi la arma en segundo plano (`queued`, luego `processing`, con `ProcessedCount` como avance).
+Los webhooks `export.completed` y `export.failed` te avisan cuando termina (un
+`*flashpi.ExportEvent` cuyo `Data` es la exportación), o léela con
+`client.Exports.Get(ctx, export.ID)`; el SDK no tiene un método que la espere. Un emisor tiene una
+exportación de cada modo a la vez: mientras una está en cola o armándose, `Create` responde 409
+`export_in_progress`. `client.Exports.List(ctx, &flashpi.ExportListParams{IssuerID: new(issuerID)})`
+recorre las exportaciones del modo de tu clave, de la más nueva a la más antigua.
+
+```go
+switch e := event.(type) {
+case *flashpi.ExportEvent: // e.Data es la exportación
+	switch e.Type {
+	case flashpi.ExportEventTypeExportCompleted:
+		fmt.Println("Lista para descargar:", e.Data.ID)
+	case flashpi.ExportEventTypeExportFailed:
+		fmt.Println("Falló, crea otra:", e.Data.ID)
+	}
+}
+```
+
+Cuando está `completed`, `DownloadLink` da un enlace a su ZIP, directo del almacenamiento, durante
+7 días. Cada enlace sirve **5 minutos** (una descarga que ya empezó termina): pide otro cada vez
+que lo necesites. Descárgalo con una petición HTTP simple, **sin** la cabecera `Authorization`: el
+enlace lleva su propia firma, el almacenamiento rechaza una petición que trae además otra forma de
+autenticación, y tu clave de API nunca debe ir a otro lugar que Flashpi.
+
+```go
+link, err := client.Exports.DownloadLink(ctx, export.ID)
+if err != nil {
+	return err // 409 export_not_ready hasta que esté completed, 410 export_expired después de 7 días
+}
+request, err := http.NewRequestWithContext(ctx, http.MethodGet, link.URL, nil)
+if err != nil {
+	return err
+}
+response, err := http.DefaultClient.Do(request) // fuera del SDK: sin la clave de API
+if err != nil {
+	return err
+}
+defer response.Body.Close()
+if response.StatusCode != http.StatusOK {
+	return fmt.Errorf("descargando la exportación: %s", response.Status)
+}
+file, err := os.Create(link.Filename)
+if err != nil {
+	return err
+}
+defer file.Close()
+if _, err := io.Copy(file, response.Body); err != nil {
+	return err
+}
+```
+
 ## Errores
 
 Cada error de la API es un `*flashpi.APIError`, envuelto en un tipo propio cuando su estado HTTP lo
@@ -222,6 +295,7 @@ case err != nil:
 | `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
 | `NotFoundError`            | 404    | `not_found`                                                                                    |
 | `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
+| `APIError`                 | 410    | `export_expired`                                                                               |
 | `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
 | `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
 | `InternalServerError`      | 5xx    | `internal_error`                                                                               |
@@ -433,6 +507,29 @@ certificado solo para el modo de la clave que usas (pruebas o producción).
 Un certificado aceptado puede traer avisos en `Warnings`: `ruc_mismatch`
 (`flashpi.CertificateWarningCodeRUCMismatch`) marca un certificado de pruebas que no es del RUC
 del emisor, que firma solo documentos de prueba y no sirve para las claves de producción.
+
+Para **eliminar un certificado** (uno que se filtró o que ya no usas), llama a `Delete`: Flashpi
+borra su .p12 y su contraseña de inmediato y lo devuelve con el estado `deleted`
+(`flashpi.CertificateStatusDeleted`) y `DeletedAt`. No vuelve a firmar: los documentos que se
+creen después fallan con `certificate_required` hasta que se acepte otro certificado. Sus datos
+públicos (sujeto, número de serie, huella, vigencia) se quedan, para que los documentos que firmó
+sigan siendo explicables, y Flashpi envía el evento `certificate.deleted`.
+
+```go
+certificate, err := client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)
+if err != nil {
+	return err
+}
+fmt.Println(certificate.Status, certificate.DeletedAt) // deleted, y cuándo
+```
+
+Mientras se firman documentos con él, o mientras sigue en `processing`, la API responde 409
+`certificate_in_use`: inténtalo de nuevo en unos minutos. Un certificado de ambos modos
+(`AllModes`, el de un alta con `client.IssuerOnboardings`) cuyo emisor tiene documentos de
+producción necesita una clave de producción (403 `live_key_required`). Un 503
+`service_unavailable` significa que el certificado quedó eliminado pero falta borrar su .p12: el
+SDK lo reintenta, y volver a llamar a `Delete` lo termina (eliminar un certificado eliminado no
+cambia nada).
 
 Cuando está `ready`, `onboarding.Certificate.Holder` dice de quién es la firma: muestra su
 `CompanyName` como la empresa (la razón social; `nil` para una persona natural) y `JobTitle` como

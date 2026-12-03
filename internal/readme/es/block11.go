@@ -4,18 +4,16 @@
 package es
 
 import (
+	"errors"
 	"github.com/flashpi1/flashpi-go"
 )
 
 // Block11 is go block 11 of README.md.
 func Block11() error {
-	_, err := client.Issuers.Update(ctx, issuerID, flashpi.UpdateIssuer{
-		TradeName:          flashpi.Null[string](), // borra el nombre comercial
-		SendEmailByDefault: new(false),
-		Branding:           &flashpi.IssuerBrandingInput{BrandColor: flashpi.NullableOf("#0C160D")},
-	})
-	if err != nil {
-		return err
+	_, err := client.Invoices.Create(ctx, body)
+	var flashpiErr *flashpi.Error
+	if errors.As(err, &flashpiErr) && flashpiErr.IdempotencyKey != "" {
+		saveForRetry(body, flashpiErr.IdempotencyKey) // tu cola de reintentos
 	}
 	return nil
 }

@@ -4,24 +4,18 @@
 package es
 
 import (
-	"fmt"
 	"github.com/flashpi1/flashpi-go"
-	"net/http"
-	"net/url"
 )
 
 // Block15 is go block 15 of README.md.
 func Block15() error {
-	proxy, err := url.Parse("http://proxy.interno:3128")
+	_, err := client.Issuers.Update(ctx, issuerID, flashpi.UpdateIssuer{
+		TradeName:          flashpi.Null[string](), // borra el nombre comercial
+		SendEmailByDefault: new(false),
+		Branding:           &flashpi.IssuerBrandingInput{BrandColor: flashpi.NullableOf("#0C160D")},
+	})
 	if err != nil {
 		return err
 	}
-	client, err := flashpi.NewClient(flashpi.WithHTTPClient(&http.Client{
-		Transport: &http.Transport{Proxy: http.ProxyURL(proxy)},
-	}))
-	if err != nil {
-		return err
-	}
-	fmt.Println(client.Environment())
 	return nil
 }
