@@ -244,6 +244,7 @@ func TestTheQueryOfEveryParams(t *testing.T) {
 		{(&EmissionPointListParams{Cursor: ptr("c")}).values(), "cursor=c"},
 		{(&EstablishmentListParams{Limit: ptr(2)}).values(), "limit=2"},
 		{(&WebhookEndpointListParams{Limit: ptr(3)}).values(), "limit=3"},
+		{(&ExportListParams{IssuerID: ptr("i"), Status: ptr(ExportStatusQueued), Cursor: ptr("c"), Limit: ptr(4)}).values(), "cursor=c&issuerId=i&limit=4&status=queued"},
 	}
 	for index, tc := range cases {
 		if got := tc.values.Encode(); got != tc.want {

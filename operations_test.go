@@ -228,6 +228,15 @@ var sdkOperations = map[string]sdkOperation{
 		return c.WebhookEndpoints.Deliveries.Replay(ctx, "id1", "id2")
 	},
 
+	"exportsCreate": func(ctx context.Context, c *Client) (any, error) {
+		return c.Exports.Create(ctx, CreateExport{})
+	},
+	"exportsList": func(ctx context.Context, c *Client) (any, error) { return c.Exports.ListPage(ctx, nil) },
+	"exportsGet":  func(ctx context.Context, c *Client) (any, error) { return c.Exports.Get(ctx, "id1") },
+	"exportsDownload": func(ctx context.Context, c *Client) (any, error) {
+		return c.Exports.DownloadLink(ctx, "id1")
+	},
+
 	"eventsList": func(ctx context.Context, c *Client) (any, error) { return c.Events.ListPage(ctx, nil) },
 	"eventsGet":  func(ctx context.Context, c *Client) (any, error) { return c.Events.Get(ctx, "id1") },
 }

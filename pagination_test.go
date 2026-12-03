@@ -159,6 +159,7 @@ func TestEveryListOfTheAPI(t *testing.T) {
 	client, transport, _ := testClient(t,
 		respond(200, empty), respond(200, empty), respond(200, empty), respond(200, empty),
 		respond(200, empty), respond(200, empty), respond(200, empty), respond(200, empty),
+		respond(200, empty),
 	)
 	drain(t, client.Issuers.List(ctx, &IssuerListParams{Limit: ptr(5)}))
 	drain(t, client.Issuers.Establishments.List(ctx, "i", nil))
@@ -168,6 +169,7 @@ func TestEveryListOfTheAPI(t *testing.T) {
 	drain(t, client.WebhookEndpoints.Deliveries.List(ctx, "w", &WebhookDeliveryListParams{Status: ptr(WebhookDeliveryStatusFailed), EventType: ptr(EventTypeInvoiceAuthorized)}))
 	drain(t, client.Events.List(ctx, &EventListParams{Type: ptr(EventTypeCertificateRevoked)}))
 	drain(t, client.Documents.List(ctx, nil))
+	drain(t, client.Exports.List(ctx, &ExportListParams{Status: ptr(ExportStatusExpired)}))
 	want := []string{
 		"/v1/issuers?limit=5",
 		"/v1/issuers/i/establishments",
@@ -177,6 +179,7 @@ func TestEveryListOfTheAPI(t *testing.T) {
 		"/v1/webhook-endpoints/w/deliveries?eventType=invoice.authorized&status=failed",
 		"/v1/events?type=certificate.revoked",
 		"/v1/documents",
+		"/v1/exports?status=expired",
 	}
 	for index, request := range transport.all() {
 		if request.URL != testBaseURL+want[index] || request.Method != "GET" {

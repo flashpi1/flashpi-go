@@ -7,7 +7,8 @@ import (
 
 // WebhookEvent is what a webhook endpoint receives, as UnwrapWebhook returns it: one of
 //
-//   - *DocumentEvent, *CertificateEvent and *AccountEvent (an Event, in full mode),
+//   - *DocumentEvent, *CertificateEvent, *AccountEvent and *ExportEvent (an Event, in full
+//     mode),
 //   - *ThinEvent (an event of an endpoint in thin mode, without its data: read it with
 //     client.Events.Get),
 //   - *WebhookEndpointVerificationEvent (the activation handshake: answer it with

@@ -33,6 +33,8 @@ func TestEveryMethodRefusesAMissingID(t *testing.T) {
 		"WebhookEndpoints.RotateSecret": func() error { _, err := client.WebhookEndpoints.RotateSecret(ctx, "", nil); return err },
 		"Deliveries.Replay":             func() error { _, err := client.WebhookEndpoints.Deliveries.Replay(ctx, "e", ""); return err },
 		"Events.Get":                    func() error { _, err := client.Events.Get(ctx, ""); return err },
+		"Exports.Get":                   func() error { _, err := client.Exports.Get(ctx, ""); return err },
+		"Exports.DownloadLink":          func() error { _, err := client.Exports.DownloadLink(ctx, "."); return err },
 	}
 	for name, call := range calls {
 		if err := call(); err == nil || !strings.Contains(err.Error(), "id in /v1/") {
@@ -45,7 +47,7 @@ func TestEveryMethodRefusesAMissingID(t *testing.T) {
 }
 
 func TestEveryEventTypeIsAWebhookEvent(t *testing.T) {
-	events := []Event{&DocumentEvent{}, &CertificateEvent{}, &AccountEvent{}, &UnknownEvent{}}
+	events := []Event{&DocumentEvent{}, &CertificateEvent{}, &AccountEvent{}, &ExportEvent{}, &UnknownEvent{}}
 	for _, event := range events {
 		event.isEvent()
 		event.isWebhookEvent()

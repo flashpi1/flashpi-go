@@ -86,6 +86,23 @@ func TestLive(t *testing.T) {
 		}
 	})
 
+	t.Run("reads the exports of the mode", func(t *testing.T) {
+		page, err := client.Exports.ListPage(ctx, &flashpi.ExportListParams{Limit: new(1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, export := range page.Data {
+			if export.Environment != flashpi.EnvironmentTest || export.ID == "" {
+				t.Errorf("got %+v", export)
+			}
+		}
+		_, err = client.Exports.Get(ctx, "01a00000-0000-7000-8000-000000000000", flashpi.WithMaxRetries(0))
+		var notFound *flashpi.NotFoundError
+		if !errors.As(err, &notFound) {
+			t.Errorf("got %v", err)
+		}
+	})
+
 	t.Run("rejects an invalid invoice with field errors in Spanish", func(t *testing.T) {
 		body := sampleInvoice(issuerID)
 		body.Items = []flashpi.DocumentItem{}

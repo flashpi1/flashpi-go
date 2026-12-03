@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -87,6 +88,27 @@ func TestTheCodesOfTheAPIAreRecognized(t *testing.T) {
 	for index, field := range invalid.Errors {
 		if field.Code != want[index] {
 			t.Errorf("Errors[%d].Code = %q, want %q", index, field.Code, want[index])
+		}
+	}
+}
+
+func TestTheCodesOfExportsAndCertificateDeletion(t *testing.T) {
+	cases := []struct {
+		status int
+		code   ErrorCode
+		value  string
+		as     func(error) bool
+	}{
+		{409, ErrorCodeCertificateInUse, "certificate_in_use", func(err error) bool { var e *ConflictError; return errors.As(err, &e) }},
+		{409, ErrorCodeExportInProgress, "export_in_progress", func(err error) bool { var e *ConflictError; return errors.As(err, &e) }},
+		{409, ErrorCodeExportNotReady, "export_not_ready", func(err error) bool { var e *ConflictError; return errors.As(err, &e) }},
+		{410, ErrorCodeExportExpired, "export_expired", func(err error) bool { var e *APIError; return errors.As(err, &e) }},
+	}
+	for _, tc := range cases {
+		err := newAPIError(tc.status, http.Header{}, []byte(fmt.Sprintf(`{"status":%d,"code":%q,"detail":"d"}`, tc.status, tc.value)))
+		apiErr := mustAs[*APIError](t, err)
+		if string(tc.code) != tc.value || apiErr.Code != tc.code || apiErr.Status != tc.status || !tc.as(err) {
+			t.Errorf("%s: got %T %d %q", tc.value, err, apiErr.Status, apiErr.Code)
 		}
 	}
 }
