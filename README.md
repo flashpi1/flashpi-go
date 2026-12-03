@@ -294,7 +294,7 @@ case err != nil:
 | `APIError`                 | 402    | `insufficient_credits`                                                                         |
 | `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
 | `NotFoundError`            | 404    | `not_found`                                                                                    |
-| `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
+| `ConflictError`            | 409    | `sequential_already_used`, `certificate_required`, `ride_not_available`                        |
 | `APIError`                 | 410    | `export_expired`                                                                               |
 | `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
 | `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
@@ -304,6 +304,17 @@ case err != nil:
 Todos se leen también como `*flashpi.Error` con `errors.As`. Algunos errores traen datos extra en
 `apiErr.Problem`, por ejemplo `DocumentID`, `Limit`, `ResetsAt` o `RIDEStatus`. Para recibir los
 mensajes en español: `flashpi.NewClient(flashpi.WithLanguage(flashpi.LanguageSpanish))`.
+
+Al emitir, un 409 `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`,
+`certificate_blocked` o `certificate_revoked` significa que el emisor no tiene un certificado que
+pueda firmar en el modo de la clave (ninguno aceptado, o el motivo del más reciente): no se crea
+nada ni se usa un secuencial, así que vuelve a emitir cuando haya uno. No se reintenta.
+
+Un 422 `validation_failed` también lista en `Errors` las reglas del SRI que la API revisa al
+emitir, por ejemplo `final_consumer_limit_exceeded` (una factura a consumidor final de más de
+USD 50,00, IVA incluido) y, en una nota de crédito sobre una factura que emitiste con Flashpi,
+`modified_document_not_authorized`, `date_mismatch`, `final_consumer_invoice` y
+`credit_exceeds_invoice`. El mensaje dice el límite, la fecha, el estado o el saldo disponible.
 
 ## Reintentos e idempotencia
 
@@ -510,10 +521,11 @@ del emisor, que firma solo documentos de prueba y no sirve para las claves de pr
 
 Para **eliminar un certificado** (uno que se filtró o que ya no usas), llama a `Delete`: Flashpi
 borra su .p12 y su contraseña de inmediato y lo devuelve con el estado `deleted`
-(`flashpi.CertificateStatusDeleted`) y `DeletedAt`. No vuelve a firmar: los documentos que se
-creen después fallan con `certificate_required` hasta que se acepte otro certificado. Sus datos
-públicos (sujeto, número de serie, huella, vigencia) se quedan, para que los documentos que firmó
-sigan siendo explicables, y Flashpi envía el evento `certificate.deleted`.
+(`flashpi.CertificateStatusDeleted`) y `DeletedAt`. No vuelve a firmar: hasta que se acepte otro
+certificado, emitir responde 409 `certificate_required` sin crear el documento, y los que se crearon
+antes y aún no se firmaron fallan con ese código. Sus datos públicos (sujeto, número de serie,
+huella, vigencia) se quedan, para que los documentos que firmó sigan siendo explicables, y Flashpi
+envía el evento `certificate.deleted`.
 
 ```go
 certificate, err := client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)
