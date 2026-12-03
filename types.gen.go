@@ -1195,8 +1195,9 @@ type DocumentTax struct {
 
 	// For `vat`, the rate: `0`, `5`, `8` (differentiated, tourism), `12`, `13`, `14`, `15`,
 	// `exempt` or `not_subject`; it must be in force on the issue date (for credit and debit notes,
-	// on the modified document issue date). For `ice`, the ad valorem percentage with up to 2
-	// decimals (for example `75`).
+	// on the modified document issue date): `12` until 2024-03-31, `14` from 2016-06-01 to
+	// 2017-05-31, `5` and `15` from 2024-04-01, and `13` never. For `ice`, the ad valorem
+	// percentage with up to 2 decimals (for example `75`).
 	Rate string `json:"rate"`
 
 	// For `ice` only (required): the 4-digit ICE code of TABLA 18.
@@ -1396,6 +1397,11 @@ const (
 	ErrorCodeSequentialsExhausted           ErrorCode = "sequentials_exhausted"
 	ErrorCodeDocumentSchemaInvalid          ErrorCode = "document_schema_invalid"
 	ErrorCodeDocumentTooLarge               ErrorCode = "document_too_large"
+	ErrorCodeCertificateRequired            ErrorCode = "certificate_required"
+	ErrorCodeCertificateExpired             ErrorCode = "certificate_expired"
+	ErrorCodeCertificateNotYetValid         ErrorCode = "certificate_not_yet_valid"
+	ErrorCodeCertificateBlocked             ErrorCode = "certificate_blocked"
+	ErrorCodeCertificateRevoked             ErrorCode = "certificate_revoked"
 	ErrorCodeDocumentNotAuthorized          ErrorCode = "document_not_authorized"
 	ErrorCodeRIDENotAvailable               ErrorCode = "ride_not_available"
 	ErrorCodeEmailRecipientMissing          ErrorCode = "email_recipient_missing"
@@ -1812,6 +1818,7 @@ const (
 	FieldErrorCodeInvalidIdentification          FieldErrorCode = "invalid_identification"
 	FieldErrorCodeInvalidCheckDigit              FieldErrorCode = "invalid_check_digit"
 	FieldErrorCodeFinalConsumerNotAllowed        FieldErrorCode = "final_consumer_not_allowed"
+	FieldErrorCodeFinalConsumerLimitExceeded     FieldErrorCode = "final_consumer_limit_exceeded"
 	FieldErrorCodeNotInForce                     FieldErrorCode = "not_in_force"
 	FieldErrorCodeTooManyAdditionalFields        FieldErrorCode = "too_many_additional_fields"
 	FieldErrorCodeReservedName                   FieldErrorCode = "reserved_name"
@@ -1820,6 +1827,10 @@ const (
 	FieldErrorCodeFutureDate                     FieldErrorCode = "future_date"
 	FieldErrorCodeDateTooEarly                   FieldErrorCode = "date_too_early"
 	FieldErrorCodeDateTooLate                    FieldErrorCode = "date_too_late"
+	FieldErrorCodeDateMismatch                   FieldErrorCode = "date_mismatch"
+	FieldErrorCodeModifiedDocumentNotAuthorized  FieldErrorCode = "modified_document_not_authorized"
+	FieldErrorCodeFinalConsumerInvoice           FieldErrorCode = "final_consumer_invoice"
+	FieldErrorCodeCreditExceedsInvoice           FieldErrorCode = "credit_exceeds_invoice"
 	FieldErrorCodeDiscountExceedsAmount          FieldErrorCode = "discount_exceeds_amount"
 	FieldErrorCodeDuplicate                      FieldErrorCode = "duplicate"
 	FieldErrorCodeVATRequired                    FieldErrorCode = "vat_required"
@@ -3100,14 +3111,18 @@ type Withholding struct {
 	Tax WithholdingTax `json:"tax"`
 
 	// Withholding code: TABLA 20 for `vat` (for example `1` = 30%, `2` = 70%, `3` = 100%) and
-	// `isd`, the Catálogo ATS for `income_tax` (for example `312`).
+	// `isd`, the SRI Catálogo ATS for `income_tax` (for example `312`; written without spaces,
+	// `323M` for the catalog's `323 M`). It must be in force on the issue date.
 	Code string `json:"code"`
 
 	// Taxable base of the withholding.
 	TaxableBase string `json:"taxableBase"`
 
-	// Percentage. Required for `income_tax`; for `vat` and `isd` Flashpi takes it from the code,
-	// and a different value is refused.
+	// Percentage. For `vat` and `isd` Flashpi takes it from the code, and a different value is
+	// refused. For `income_tax` the Catálogo ATS table in force on the issue date decides: a code
+	// with one percentage takes it when this is left out and refuses another, a code with several
+	// percentages or a range needs one of them, and a code the catalog leaves open (for example
+	// `346`) takes the percentage sent.
 	Rate *string `json:"rate,omitempty"`
 
 	// Dividend details.
