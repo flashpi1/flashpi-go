@@ -431,6 +431,11 @@ func (g *generator) kind(schema *node, kind, hint, where string, dir direction) 
 		}
 		return goType{expr: "string", kind: kindValue}, nil
 	case "integer":
+		// format int64 marks a whole number that may not fit in 32 bits (a size in bytes): int
+		// has 32 bits on 32-bit platforms.
+		if schema.get("format").str() == "int64" {
+			return goType{expr: "int64", kind: kindValue}, nil
+		}
 		return goType{expr: "int", kind: kindValue}, nil
 	case "number":
 		return goType{expr: "float64", kind: kindValue}, nil
@@ -940,6 +945,8 @@ func queryEncoding(typ goType, fieldName, where string) (string, error) {
 		return value, nil
 	case "int":
 		return "strconv.Itoa(" + value + ")", nil
+	case "int64":
+		return "strconv.FormatInt(" + value + ", 10)", nil
 	case "float64":
 		return "strconv.FormatFloat(" + value + ", 'f', -1, 64)", nil
 	case "bool":
