@@ -220,10 +220,11 @@ func (s *CertificateService) Get(ctx context.Context, issuerID, certificateID st
 }
 
 // Delete deletes a certificate: its .p12 and password are erased at once and it never signs
-// again, so documents created afterwards fail (certificate_required) until another certificate
-// is accepted. It returns the certificate, with status deleted (CertificateStatusDeleted) and
-// DeletedAt; its public data stays, so the documents it signed stay explainable. Deleting a
-// deleted certificate changes nothing. Event certificate.deleted.
+// again, so until another certificate is accepted issuing is refused with 409
+// certificate_required, and documents created before that and not signed yet fail with it. It
+// returns the certificate, with status deleted (CertificateStatusDeleted) and DeletedAt; its
+// public data stays, so the documents it signed stay explainable. Deleting a deleted certificate
+// changes nothing. Event certificate.deleted.
 //
 // The API answers 409 certificate_in_use while documents are being signed with it or while it is
 // still processing (try again in a few minutes), and 403 live_key_required to a test key for a

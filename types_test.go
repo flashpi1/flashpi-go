@@ -68,6 +68,15 @@ func TestNullable(t *testing.T) {
 	}
 }
 
+func TestAnIncomeTaxWithholdingMayLeaveItsRateOut(t *testing.T) {
+	// A code with one percentage in the Catálogo ATS takes it when the request leaves rate out.
+	line := Withholding{Tax: WithholdingTaxIncomeTax, Code: "312", TaxableBase: "1000.00"}
+	data, err := json.Marshal(line)
+	if err != nil || string(data) != `{"tax":"income_tax","code":"312","taxableBase":"1000.00"}` {
+		t.Errorf("got %s %v", data, err)
+	}
+}
+
 func TestADocumentFromTheAPI(t *testing.T) {
 	body := `{"id":"d1","type":"invoice","environment":"test","status":"pending_sri","accessKey":"k",
 		"createdAt":"2026-11-13T12:00:00.123Z","counterparty":null,"totals":{"total":"1.15"},"newField":[1,2]}`

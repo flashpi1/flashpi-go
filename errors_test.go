@@ -113,6 +113,68 @@ func TestTheCodesOfExportsAndCertificateDeletion(t *testing.T) {
 	}
 }
 
+func TestIssuingWithoutACertificateThatCanSignIsAConflictThatIsNotRetried(t *testing.T) {
+	codes := map[string]ErrorCode{
+		"certificate_required":      ErrorCodeCertificateRequired,
+		"certificate_expired":       ErrorCodeCertificateExpired,
+		"certificate_not_yet_valid": ErrorCodeCertificateNotYetValid,
+		"certificate_blocked":       ErrorCodeCertificateBlocked,
+		"certificate_revoked":       ErrorCodeCertificateRevoked,
+	}
+	for value, code := range codes {
+		client, transport, _ := testClient(t, problem(409, value))
+		_, err := client.Invoices.Create(context.Background(), invoiceBody)
+		conflict := mustAs[*ConflictError](t, err)
+		if string(code) != value || conflict.Code != code || len(transport.all()) != 1 {
+			t.Errorf("%s: got %q after %d requests", value, conflict.Code, len(transport.all()))
+		}
+	}
+}
+
+func TestTheFieldCodesOfTheSRIRulesCheckedAtIssue(t *testing.T) {
+	client, transport, _ := testClient(t,
+		respond(422, `{"status":422,"code":"validation_failed","errors":[
+			{"field":"customer.idType","code":"final_consumer_limit_exceeded","message":"m"}]}`,
+			"Content-Type", "application/problem+json"),
+		respond(422, `{"status":422,"code":"validation_failed","errors":[
+			{"field":"modifiedDocument.number","code":"modified_document_not_authorized","message":"m"},
+			{"field":"modifiedDocument.issueDate","code":"date_mismatch","message":"m"},
+			{"field":"modifiedDocument.number","code":"final_consumer_invoice","message":"m"},
+			{"field":"modifiedDocument.number","code":"credit_exceeds_invoice","message":"m"}]}`,
+			"Content-Type", "application/problem+json"),
+	)
+	_, err := client.Invoices.Create(context.Background(), invoiceBody)
+	invoice := mustAs[*UnprocessableEntityError](t, err)
+	if len(invoice.Errors) != 1 || invoice.Errors[0].Field != "customer.idType" || invoice.Errors[0].Code != FieldErrorCodeFinalConsumerLimitExceeded {
+		t.Errorf("Errors = %+v", invoice.Errors)
+	}
+	_, err = client.CreditNotes.Create(context.Background(), CreateCreditNote{})
+	creditNote := mustAs[*UnprocessableEntityError](t, err)
+	want := []FieldErrorCode{
+		FieldErrorCodeModifiedDocumentNotAuthorized,
+		FieldErrorCodeDateMismatch,
+		FieldErrorCodeFinalConsumerInvoice,
+		FieldErrorCodeCreditExceedsInvoice,
+	}
+	if len(creditNote.Errors) != len(want) {
+		t.Fatalf("Errors = %+v", creditNote.Errors)
+	}
+	for index, field := range creditNote.Errors {
+		if field.Code != want[index] {
+			t.Errorf("Errors[%d].Code = %q, want %q", index, field.Code, want[index])
+		}
+	}
+	values := []string{"final_consumer_limit_exceeded", "modified_document_not_authorized", "date_mismatch", "final_consumer_invoice", "credit_exceeds_invoice"}
+	for index, code := range append([]FieldErrorCode{FieldErrorCodeFinalConsumerLimitExceeded}, want...) {
+		if string(code) != values[index] {
+			t.Errorf("%q, want %q", code, values[index])
+		}
+	}
+	if len(transport.all()) != 2 {
+		t.Errorf("%d requests, want 2", len(transport.all()))
+	}
+}
+
 func TestAnAPIErrorWithoutProblemDetails(t *testing.T) {
 	cases := []struct {
 		body, message string

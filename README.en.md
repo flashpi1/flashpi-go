@@ -296,7 +296,7 @@ case err != nil:
 | `APIError`                 | 402    | `insufficient_credits`                                                                         |
 | `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
 | `NotFoundError`            | 404    | `not_found`                                                                                    |
-| `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
+| `ConflictError`            | 409    | `sequential_already_used`, `certificate_required`, `ride_not_available`                        |
 | `APIError`                 | 410    | `export_expired`                                                                               |
 | `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
 | `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
@@ -306,6 +306,18 @@ case err != nil:
 Every one of them can also be read as a `*flashpi.Error` with `errors.As`. Some errors carry
 extra data in `apiErr.Problem`, such as `DocumentID`, `Limit`, `ResetsAt` or `RIDEStatus`. For
 messages in Spanish: `flashpi.NewClient(flashpi.WithLanguage(flashpi.LanguageSpanish))`.
+
+When issuing, a 409 `certificate_required`, `certificate_expired`, `certificate_not_yet_valid`,
+`certificate_blocked` or `certificate_revoked` means the issuer has no certificate that can sign in
+the mode of the key (none accepted, or the reason of the newest one): nothing is created and no
+sequential is used, so issue again once one can sign. It is not retried.
+
+A 422 `validation_failed` also lists in `Errors` the SRI rules the API checks at issue, for
+example `final_consumer_limit_exceeded` (an invoice to a final consumer above USD 50.00, VAT
+included) and, on a credit note for an invoice you issued with Flashpi,
+`modified_document_not_authorized`, `date_mismatch`, `final_consumer_invoice` and
+`credit_exceeds_invoice`. The message gives the limit, the date, the status or the amount still
+available.
 
 ## Retries and idempotency
 
@@ -512,10 +524,11 @@ issuer's RUC, which signs test documents only and does not count for live API ke
 
 To **delete a certificate** (one that leaked, or one you no longer use), call `Delete`: Flashpi
 erases its .p12 and its password at once and returns it with the status `deleted`
-(`flashpi.CertificateStatusDeleted`) and `DeletedAt`. It never signs again: documents created
-afterwards fail with `certificate_required` until another certificate is accepted. Its public data
-(subject, serial number, fingerprint, validity) stays, so the documents it signed remain
-explainable, and Flashpi sends the `certificate.deleted` event.
+(`flashpi.CertificateStatusDeleted`) and `DeletedAt`. It never signs again: until another
+certificate is accepted, issuing answers 409 `certificate_required` without creating the document,
+and documents created before that and not signed yet fail with that code. Its public data (subject,
+serial number, fingerprint, validity) stays, so the documents it signed remain explainable, and
+Flashpi sends the `certificate.deleted` event.
 
 ```go
 certificate, err := client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)
