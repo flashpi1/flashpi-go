@@ -25,6 +25,7 @@ func TestEveryMethodRefusesAMissingID(t *testing.T) {
 		},
 		"Certificates.Upload": func() error { _, err := client.Issuers.Certificates.Upload(ctx, " ", p12()); return err },
 		"Certificates.Get":    func() error { _, err := client.Issuers.Certificates.Get(ctx, "i", ""); return err },
+		"Certificates.Delete": func() error { _, err := client.Issuers.Certificates.Delete(ctx, "", "c"); return err },
 		"IssuerOnboardings.Complete": func() error {
 			_, err := client.IssuerOnboardings.Complete(ctx, "..", nil)
 			return err

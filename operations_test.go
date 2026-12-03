@@ -149,6 +149,9 @@ var sdkOperations = map[string]sdkOperation{
 	"certificatesGet": func(ctx context.Context, c *Client) (any, error) {
 		return c.Issuers.Certificates.Get(ctx, "id1", "id2")
 	},
+	"certificatesDelete": func(ctx context.Context, c *Client) (any, error) {
+		return c.Issuers.Certificates.Delete(ctx, "id1", "id2")
+	},
 
 	"issuerOnboardingsCreate": func(ctx context.Context, c *Client) (any, error) {
 		return c.IssuerOnboardings.Create(ctx, p12())
@@ -233,8 +236,8 @@ var pathParameter = regexp.MustCompile(`\{[^}]+\}`)
 
 func TestEveryOperationOfTheContractHasAMethod(t *testing.T) {
 	contract := loadContract(t)
-	if len(contract) != 45 {
-		t.Errorf("the contract has %d operations, not 45", len(contract))
+	if len(contract) != 50 {
+		t.Errorf("the contract has %d operations, not 50", len(contract))
 	}
 	for id := range contract {
 		if sdkOperations[id] == nil {
@@ -256,7 +259,7 @@ func TestEveryOperationOfTheContractHasAMethod(t *testing.T) {
 			switch {
 			case op.isList:
 				body = `{"data":[{}],"pagination":{"nextCursor":null,"hasMore":false}}`
-			case op.method == "DELETE":
+			case op.method == "DELETE" && op.returns == "":
 				body = ""
 			}
 			status := 200
