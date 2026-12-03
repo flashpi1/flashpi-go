@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/flashpi1/flashpi-go/compare/v0.2.3...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* bulk exports and certificate deletion ([51333fb](https://github.com/flashpi1/flashpi-go/commit/51333fbe23bf26ced80d3b148b0d19521a5a30d7))
+* **certificates:** delete a certificate ([2821d3c](https://github.com/flashpi1/flashpi-go/commit/2821d3cfae12a124a77aa0de7fb4408f84cc0554))
+* **exports:** export an issuer's documents in bulk ([51e3762](https://github.com/flashpi1/flashpi-go/commit/51e37629a3ed9c608857f963920206b49b46eddd))
+
 ## [0.2.3](https://github.com/flashpi1/flashpi-go/compare/v0.2.2...v0.2.3) (2026-12-01)
 
 
