@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/flashpi1/flashpi-go/compare/v0.3.0...v0.3.1) (2026-12-03)
+
+
+### Bug fixes
+
+* **types:** add the error codes of the SRI rules checked at issue ([0cf958a](https://github.com/flashpi1/flashpi-go/commit/0cf958a09478a2ce79d23b44a956b7de2f97e32c))
+* **types:** the error codes of the SRI rules checked at issue ([77b4e93](https://github.com/flashpi1/flashpi-go/commit/77b4e9356bb42f11282f28624338d2933ab381de))
+
 ## [0.3.0](https://github.com/flashpi1/flashpi-go/compare/v0.2.3...v0.3.0) (2026-12-03)
 
 
