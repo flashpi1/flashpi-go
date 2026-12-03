@@ -79,6 +79,8 @@ func TestUnwrapWebhookOfEveryKind(t *testing.T) {
 		{`{"id":"e4","type":"invoice.rejected","environment":"test","createdAt":"2026-11-13T12:00:00Z","data":null}`, "*flashpi.ThinEvent"},
 		{`{"id":"e5","type":"issuer.created","environment":"test","createdAt":"2026-11-13T12:00:00Z","data":{"x":1}}`, "*flashpi.UnknownEvent"},
 		{` {"id":"e6","type":"document.email.sent","environment":"test","createdAt":"2026-11-13T12:00:00Z","data":{"id":"d"}} `, "*flashpi.DocumentEvent"},
+		{`{"id":"e7","type":"certificate.deleted","environment":"live","createdAt":"2026-11-13T12:00:00Z","data":{"id":"cert-1","status":"deleted"}}`, "*flashpi.CertificateEvent"},
+		{`{"id":"e8","type":"export.completed","environment":"test","createdAt":"2026-11-13T12:00:00Z","data":{"id":"exp-1","status":"completed"}}`, "*flashpi.ExportEvent"},
 	}
 	for _, tc := range cases {
 		body := []byte(tc.body)
@@ -118,6 +120,8 @@ func typeName(v any) string {
 		return "*flashpi.CertificateEvent"
 	case *AccountEvent:
 		return "*flashpi.AccountEvent"
+	case *ExportEvent:
+		return "*flashpi.ExportEvent"
 	case *ThinEvent:
 		return "*flashpi.ThinEvent"
 	case *WebhookEndpointVerificationEvent:

@@ -1,9 +1,9 @@
 // Package flashpi is the official Go SDK of Flashpi, the electronic invoicing API for
 // Ecuador's SRI (https://flashpi.com.ec).
 //
-// It covers the 45 operations of the API: the six document types, the issued documents (XML,
-// RIDE as PDF, email), issuers with their establishments, emission points and .p12
-// certificates, webhook endpoints and events. It uses the standard library only.
+// It covers the 50 operations of the API: the six document types, the issued documents (XML,
+// RIDE as PDF, email, bulk exports), issuers with their establishments, emission points and
+// .p12 certificates, webhook endpoints and events. It uses the standard library only.
 //
 //	client, err := flashpi.NewClient() // reads FLASHPI_API_KEY
 //	if err != nil {

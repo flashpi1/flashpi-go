@@ -88,6 +88,11 @@ type operation struct {
 	// (issuing with options.waitForAuthorization).
 	minTimeout time.Duration
 
+	// answersDeleted is set on a DELETE that answers the deleted resource, which a second DELETE
+	// answers again (a certificate): a retry that finds nothing is a real 404, not a DELETE whose
+	// answer was lost.
+	answersDeleted bool
+
 	// recoverDocument is set on the POSTs that issue a document: when a retry of the call is
 	// answered 422 idempotency_key_reused with a documentId, an earlier attempt created the
 	// document, so the call returns GET /v1/documents/{documentId} instead of failing.
@@ -245,7 +250,7 @@ func (e *engine) run(ctx context.Context, op *operation, c *call) (*answer, erro
 				return e.recoverDocument(ctx, c, documentID)
 			}
 			// A DELETE retried after a lost answer finds the resource already gone.
-			if op.method == http.MethodDelete && apiErr.Status == http.StatusNotFound {
+			if op.method == http.MethodDelete && !op.answersDeleted && apiErr.Status == http.StatusNotFound {
 				return deleted(apiErr), nil
 			}
 			// This call's earlier attempt is still running on the API (a sync issue whose answer

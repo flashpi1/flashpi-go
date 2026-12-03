@@ -4,14 +4,20 @@
 package en
 
 import (
+	"fmt"
 	"github.com/flashpi1/flashpi-go"
 )
 
 // Block07 is go block 07 of README.en.md.
 func Block07() error {
-	_, err := client.Invoices.Create(ctx, body, flashpi.WithIdempotencyKey("order-"+order.ID))
-	if err != nil {
-		return err
+	switch e := event.(type) {
+	case *flashpi.ExportEvent: // e.Data is the export
+		switch e.Type {
+		case flashpi.ExportEventTypeExportCompleted:
+			fmt.Println("Ready to download:", e.Data.ID)
+		case flashpi.ExportEventTypeExportFailed:
+			fmt.Println("It failed, create another one:", e.Data.ID)
+		}
 	}
 	return nil
 }

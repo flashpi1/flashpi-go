@@ -146,7 +146,56 @@ func (s *WebhookDeliveryService) Replay(ctx context.Context, endpointID, deliver
 	return create[WebhookDeliveryDetail](ctx, s.engine, options, nil, "/v1/webhook-endpoints/{}/deliveries/{}/replay", endpointID, deliveryID)
 }
 
-// EventService reads the events of documents, certificates and email sending, newest first.
+// ExportService exports an issuer's documents in bulk. An export is a ZIP with the authorized
+// XML and the RIDE (PDF) of each authorized document of one issuer and one mode (the API key's)
+// issued between two dates, and an index.csv with one row per document of those dates in any
+// status. Flashpi builds it in the background: follow it with Get, or with the
+// export.completed and export.failed events (see ExportEvent), then ask for a link to its ZIP
+// with DownloadLink, for 7 days. Exports use no credits. See client.Exports.
+type ExportService struct{ engine *engine }
+
+// Create queues an export of the issuer's documents issued from body.IssueDateFrom to
+// body.IssueDateTo (YYYY-MM-DD, calendar dates in Ecuador, both inclusive, at most one year and
+// none after today). It returns the export as queued (the API answers 202). The API answers 409
+// export_in_progress while the issuer has another export of the mode queued or being built. It
+// needs a read_write API key; an issuer-scoped key only exports its issuer.
+func (s *ExportService) Create(ctx context.Context, body CreateExport, options ...RequestOption) (*Export, error) {
+	return create[Export](ctx, s.engine, options, body, "/v1/exports")
+}
+
+func (s *ExportService) lister(params *ExportListParams, options []RequestOption) *lister[*Export] {
+	return newLister(s.engine, "/v1/exports", params.values(), options, decodeStruct[Export])
+}
+
+// List walks the exports of the API key's mode, newest first, optionally by issuer or status,
+// reading the pages as it goes. params may be nil.
+func (s *ExportService) List(ctx context.Context, params *ExportListParams, options ...RequestOption) iter.Seq2[*Export, error] {
+	return s.lister(params, options).all(ctx)
+}
+
+// ListPage reads the first page of exports, newest first; NextPage reads the next one.
+func (s *ExportService) ListPage(ctx context.Context, params *ExportListParams, options ...RequestOption) (*Page[*Export], error) {
+	return s.lister(params, options).page(ctx, "")
+}
+
+// Get retrieves an export, to follow it while it is queued or processing.
+func (s *ExportService) Get(ctx context.Context, exportID string, options ...RequestOption) (*Export, error) {
+	return get[Export](ctx, s.engine, options, "/v1/exports/{}", exportID)
+}
+
+// DownloadLink returns a link to the ZIP of a completed export, straight from storage, with its
+// file name. The link works for 5 minutes (a download that started finishes): ask for a new one
+// whenever you need it, until the export expires 7 days after it was built. Fetch it with a
+// plain HTTP request, without an Authorization header: the link carries its own signature, and
+// the API key must never go to the storage. The API answers 409 export_not_ready while the
+// export is queued or processing, or when it failed, and 410 export_expired once its ZIP was
+// deleted.
+func (s *ExportService) DownloadLink(ctx context.Context, exportID string, options ...RequestOption) (*ExportDownload, error) {
+	return get[ExportDownload](ctx, s.engine, options, "/v1/exports/{}/download", exportID)
+}
+
+// EventService reads the events of documents, certificates, email sending and exports, newest
+// first.
 // See client.Events.
 type EventService struct{ engine *engine }
 

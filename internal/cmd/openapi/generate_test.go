@@ -93,6 +93,7 @@ func TestWhatTheGeneratorWrites(t *testing.T) {
 			"kind":{"type":"string","enum":["a_b","c.d","*"]},
 			"at":{"type":["string","null"],"format":"date-time"},
 			"count":{"type":"integer","default":3},
+			"size":{"type":["integer","null"],"format":"int64"},
 			"ratio":{"type":"number"},
 			"flags":{"type":"object","additionalProperties":{"type":"boolean"}},
 			"free":{"type":"object"},
@@ -101,7 +102,8 @@ func TestWhatTheGeneratorWrites(t *testing.T) {
 			"old":{"type":"boolean","deprecated":true}}},
 		"Patch":{"type":"object","properties":{"name":{"type":["string","null"]},"nested":{"anyOf":[{"$ref":"#/components/schemas/Nested"},{"type":"null"}]}}},
 		"Nested":{"type":"object","properties":{"x":{"type":"string"}}}
-	}`, `{"/patch":{"patch":{"operationId":"patch","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Patch"}}}},"responses":{}}}}`)
+	}`, `{"/patch":{"patch":{"operationId":"patch","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Patch"}}}},"responses":{}}},
+		"/things":{"get":{"operationId":"thingsList","parameters":[{"name":"minSize","in":"query","schema":{"type":"integer","format":"int64"}}],"responses":{}}}}`)
 	source, err := generate(contract, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -115,6 +117,9 @@ func TestWhatTheGeneratorWrites(t *testing.T) {
 		"Kind ThingKind `json:\"kind\"`",
 		"At *time.Time `json:\"at\"`",
 		"Count *int `json:\"count,omitempty\"`",
+		"Size *int64 `json:\"size,omitempty\"`",
+		"MinSize *int64",
+		"query.Set(\"minSize\", strconv.FormatInt(*p.MinSize, 10))",
 		"// Default: 3.",
 		"Ratio *float64 `json:\"ratio,omitempty\"`",
 		"Flags map[string]bool `json:\"flags,omitempty\"`",

@@ -35,6 +35,7 @@ var paramsNames = map[string]string{
 	"emissionPointsList":             "EmissionPointListParams",
 	"establishmentsList":             "EstablishmentListParams",
 	"eventsList":                     "EventListParams",
+	"exportsList":                    "ExportListParams",
 	"issuersList":                    "IssuerListParams",
 	"webhookEndpointsDeliveriesList": "WebhookDeliveryListParams",
 	"webhookEndpointsList":           "WebhookEndpointListParams",
@@ -52,10 +53,10 @@ var eventTypes = []string{
 	"debit_note.authorized", "debit_note.rejected", "waybill.authorized", "waybill.rejected",
 	"withholding.authorized", "withholding.rejected", "certificate.verified",
 	"certificate.pending", "certificate.blocked", "certificate.revoked",
-	"certificate.reactivated", "document.ride.generated", "document.ride.failed",
-	"document.email.sent", "document.email.delivered", "document.email.bounced",
-	"document.email.complained", "document.email.failed", "account.email_paused",
-	"account.email_resumed",
+	"certificate.reactivated", "certificate.deleted", "document.ride.generated",
+	"document.ride.failed", "document.email.sent", "document.email.delivered",
+	"document.email.bounced", "document.email.complained", "document.email.failed",
+	"account.email_paused", "account.email_resumed", "export.completed", "export.failed",
 }
 
 // sharedEnums names the inline enums that several members repeat with the same values, in the
@@ -72,9 +73,11 @@ var sharedEnums = []sharedSet{
 	{"EnabledEvent", append(slices.Clone(eventTypes), "*"),
 		[]string{"CreateWebhookEndpoint.enabledEvents.items", "UpdateWebhookEndpoint.enabledEvents.items", "WebhookEndpoint.enabledEvents.items"}},
 	{"Environment", []string{"test", "live"},
-		[]string{"AccountEmailSending.environment", "AccountEvent.environment", "Certificate.environment", "CertificateEvent.environment", "Document.environment", "DocumentEvent.environment", "EventThin.environment", "ProblemDetails.environment", "WebhookEndpoint.environment", "WebhookEndpointVerificationEvent.environment"}},
+		[]string{"AccountEmailSending.environment", "AccountEvent.environment", "Certificate.environment", "CertificateEvent.environment", "Document.environment", "DocumentEvent.environment", "EventThin.environment", "Export.environment", "ExportEvent.environment", "ProblemDetails.environment", "WebhookEndpoint.environment", "WebhookEndpointVerificationEvent.environment"}},
 	{"EventType", eventTypes,
 		[]string{"EventThin.type", "WebhookDelivery.eventType", "WebhookDeliveryDetail.eventType", "webhookEndpointsDeliveriesList.eventType", "eventsList.type"}},
+	{"ExportStatus", []string{"queued", "processing", "completed", "failed", "expired"},
+		[]string{"Export.status", "exportsList.status"}},
 	{"IDType", []string{"ruc", "cedula", "passport", "final_consumer", "foreign_id"},
 		[]string{"DocumentParty.idType", "WaybillCarrier.idType", "WithheldSubject.idType"}},
 	{"PaymentMethod", []string{"cash", "debt_offset", "debit_card", "electronic_money", "prepaid_card", "credit_card", "other_financial_system", "securities_endorsement"},
@@ -431,6 +434,11 @@ func (g *generator) kind(schema *node, kind, hint, where string, dir direction) 
 		}
 		return goType{expr: "string", kind: kindValue}, nil
 	case "integer":
+		// format int64 marks a whole number that may not fit in 32 bits (a size in bytes): int
+		// has 32 bits on 32-bit platforms.
+		if schema.get("format").str() == "int64" {
+			return goType{expr: "int64", kind: kindValue}, nil
+		}
 		return goType{expr: "int", kind: kindValue}, nil
 	case "number":
 		return goType{expr: "float64", kind: kindValue}, nil
@@ -940,6 +948,8 @@ func queryEncoding(typ goType, fieldName, where string) (string, error) {
 		return value, nil
 	case "int":
 		return "strconv.Itoa(" + value + ")", nil
+	case "int64":
+		return "strconv.FormatInt(" + value + ", 10)", nil
 	case "float64":
 		return "strconv.FormatFloat(" + value + ", 'f', -1, 64)", nil
 	case "bool":

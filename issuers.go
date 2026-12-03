@@ -54,9 +54,7 @@ func (s *IssuerService) Update(ctx context.Context, issuerID string, body Update
 }
 
 // Delete deletes an issuer that has no documents and no certificates, with its establishments,
-// emission points and issuer-scoped API keys. Otherwise the API answers 409 resource_in_use:
-// certificates cannot be deleted, so an issuer that ever had a .p12 (one from an issuer
-// onboarding too) stays.
+// emission points and issuer-scoped API keys. Otherwise the API answers 409 resource_in_use.
 func (s *IssuerService) Delete(ctx context.Context, issuerID string, options ...RequestOption) error {
 	return remove(ctx, s.engine, options, "/v1/issuers/{}", issuerID)
 }
@@ -219,6 +217,27 @@ func (s *CertificateService) ListPage(ctx context.Context, issuerID string, para
 // Get retrieves a certificate.
 func (s *CertificateService) Get(ctx context.Context, issuerID, certificateID string, options ...RequestOption) (*Certificate, error) {
 	return get[Certificate](ctx, s.engine, options, "/v1/issuers/{}/certificates/{}", issuerID, certificateID)
+}
+
+// Delete deletes a certificate: its .p12 and password are erased at once and it never signs
+// again, so documents created afterwards fail (certificate_required) until another certificate
+// is accepted. It returns the certificate, with status deleted (CertificateStatusDeleted) and
+// DeletedAt; its public data stays, so the documents it signed stay explainable. Deleting a
+// deleted certificate changes nothing. Event certificate.deleted.
+//
+// The API answers 409 certificate_in_use while documents are being signed with it or while it is
+// still processing (try again in a few minutes), and 403 live_key_required to a test key for a
+// certificate of both modes (AllModes) whose issuer has live documents. A 503
+// service_unavailable means it is deleted but its .p12 still has to be erased: the SDK retries
+// it, and calling Delete again finishes it. It needs an account-scoped API key with read_write
+// access.
+func (s *CertificateService) Delete(ctx context.Context, issuerID, certificateID string, options ...RequestOption) (*Certificate, error) {
+	path, err := pathOf("/v1/issuers/{}/certificates/{}", issuerID, certificateID)
+	if err != nil {
+		return nil, err
+	}
+	op := &operation{method: http.MethodDelete, path: path, accept: jsonAccept, answersDeleted: true}
+	return fetch[Certificate](ctx, s.engine, op, options)
 }
 
 // get reads a resource.

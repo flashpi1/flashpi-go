@@ -48,6 +48,9 @@ type Client struct {
 	// Documents reads every issued document: search, XML, RIDE (PDF) and email.
 	Documents *DocumentService
 
+	// Exports exports an issuer's documents in bulk: their XML and RIDE (PDF) in a ZIP.
+	Exports *ExportService
+
 	// Issuers manages the issuers (RUCs) with their establishments, emission points and
 	// certificates.
 	Issuers *IssuerService
@@ -58,7 +61,7 @@ type Client struct {
 	// WebhookEndpoints manages the URLs Flashpi sends events to.
 	WebhookEndpoints *WebhookEndpointService
 
-	// Events reads the events of documents, certificates and email sending.
+	// Events reads the events of documents, certificates, email sending and exports.
 	Events *EventService
 
 	// Status reads the API's status and the availability of the SRI.
@@ -162,6 +165,7 @@ func newClient(e *engine) *Client {
 		Waybills:            &WaybillService{issuer{e, "/v1/waybills"}},
 		Withholdings:        &WithholdingService{issuer{e, "/v1/withholdings"}},
 		Documents:           &DocumentService{e},
+		Exports:             &ExportService{e},
 		Issuers: &IssuerService{
 			engine: e,
 			Establishments: &EstablishmentService{

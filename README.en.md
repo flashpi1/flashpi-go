@@ -5,8 +5,9 @@ Ecuador's SRI.
 
 [Español](https://github.com/flashpi1/flashpi-go/blob/main/README.md)
 
-- The 45 operations of the API: the six document types, documents (XML, RIDE PDF, email),
-  issuers with establishments, emission points and .p12 certificates, webhooks and events.
+- The 50 operations of the API: the six document types, documents (XML, RIDE PDF, email, bulk
+  exports), issuers with establishments, emission points and .p12 certificates, webhooks and
+  events.
 - Structs generated from the API's OpenAPI document, so your editor and the compiler know every
   field.
 - A `context.Context` on every call, lists you walk with `range`, and errors you check with
@@ -191,6 +192,78 @@ Filters use the API's names (`IssueDateFrom`, `IssuerID`), and `nil` means no fi
 is the size of each page: `List` walks every page, so `break` out of the loop once you have what
 you need.
 
+## Exports
+
+An export puts in one ZIP the authorized XML and the RIDE (PDF) of every authorized document of
+an issuer issued between two dates (at most one year, calendar dates in Ecuador), plus an
+`index.csv` with one row per document of those dates in any status. It exports the documents of
+your key's mode (test or live) and uses no credits.
+
+```go
+export, err := client.Exports.Create(ctx, flashpi.CreateExport{
+	IssuerID:      issuerID,
+	IssueDateFrom: "2026-11-01",
+	IssueDateTo:   "2026-11-30",
+})
+if err != nil {
+	return err
+}
+fmt.Println(export.ID, export.Status) // flashpi.ExportStatusQueued
+```
+
+Flashpi builds it in the background (`queued`, then `processing`, with `ProcessedCount` as its
+progress). The `export.completed` and `export.failed` webhooks tell you when it is done (a
+`*flashpi.ExportEvent` whose `Data` is the export), or read it with
+`client.Exports.Get(ctx, export.ID)`; the SDK has no method that waits for it. An issuer has one
+export of each mode at a time: while one is queued or being built, `Create` answers 409
+`export_in_progress`. `client.Exports.List(ctx, &flashpi.ExportListParams{IssuerID: new(issuerID)})`
+walks the exports of your key's mode, newest first.
+
+```go
+switch e := event.(type) {
+case *flashpi.ExportEvent: // e.Data is the export
+	switch e.Type {
+	case flashpi.ExportEventTypeExportCompleted:
+		fmt.Println("Ready to download:", e.Data.ID)
+	case flashpi.ExportEventTypeExportFailed:
+		fmt.Println("It failed, create another one:", e.Data.ID)
+	}
+}
+```
+
+Once it is `completed`, `DownloadLink` gives a link to its ZIP, straight from storage, for 7 days.
+Each link works for **5 minutes** (a download that started finishes): ask for a new one whenever
+you need it. Fetch it with a plain HTTP request, **without** the `Authorization` header: the link
+carries its own signature, the storage refuses a request that also brings another kind of
+authentication, and your API key must never go anywhere but Flashpi.
+
+```go
+link, err := client.Exports.DownloadLink(ctx, export.ID)
+if err != nil {
+	return err // 409 export_not_ready until it is completed, 410 export_expired after 7 days
+}
+request, err := http.NewRequestWithContext(ctx, http.MethodGet, link.URL, nil)
+if err != nil {
+	return err
+}
+response, err := http.DefaultClient.Do(request) // not through the SDK: without the API key
+if err != nil {
+	return err
+}
+defer response.Body.Close()
+if response.StatusCode != http.StatusOK {
+	return fmt.Errorf("downloading the export: %s", response.Status)
+}
+file, err := os.Create(link.Filename)
+if err != nil {
+	return err
+}
+defer file.Close()
+if _, err := io.Copy(file, response.Body); err != nil {
+	return err
+}
+```
+
 ## Errors
 
 Every error of the API is a `*flashpi.APIError`, wrapped in a type of its own when its HTTP status
@@ -224,6 +297,7 @@ case err != nil:
 | `PermissionDeniedError`    | 403    | `key_read_only`, `key_scope_mismatch`, `ip_not_allowed`, `live_key_required`, `credits_frozen` |
 | `NotFoundError`            | 404    | `not_found`                                                                                    |
 | `ConflictError`            | 409    | `sequential_already_used`, `ride_not_available`, `webhook_endpoint_limit_reached`              |
+| `APIError`                 | 410    | `export_expired`                                                                               |
 | `UnprocessableEntityError` | 422    | `validation_failed`, `total_mismatch`                                                          |
 | `RateLimitError`           | 429    | `demo_issuer_quota_exceeded`, `account_email_limit_reached`                                    |
 | `InternalServerError`      | 5xx    | `internal_error`                                                                               |
@@ -435,6 +509,28 @@ uploads a certificate for the mode of the key you use only (test or live).
 An accepted certificate may carry `Warnings`: `ruc_mismatch`
 (`flashpi.CertificateWarningCodeRUCMismatch`) marks a test certificate that is not for the
 issuer's RUC, which signs test documents only and does not count for live API keys.
+
+To **delete a certificate** (one that leaked, or one you no longer use), call `Delete`: Flashpi
+erases its .p12 and its password at once and returns it with the status `deleted`
+(`flashpi.CertificateStatusDeleted`) and `DeletedAt`. It never signs again: documents created
+afterwards fail with `certificate_required` until another certificate is accepted. Its public data
+(subject, serial number, fingerprint, validity) stays, so the documents it signed remain
+explainable, and Flashpi sends the `certificate.deleted` event.
+
+```go
+certificate, err := client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)
+if err != nil {
+	return err
+}
+fmt.Println(certificate.Status, certificate.DeletedAt) // deleted, and when
+```
+
+While documents are being signed with it, or while it is still `processing`, the API answers 409
+`certificate_in_use`: try again in a few minutes. A certificate of both modes (`AllModes`, from an
+issuer onboarding) whose issuer has live documents needs a live key (403 `live_key_required`).
+A 503 `service_unavailable` means the certificate is deleted but its .p12 still has to be erased:
+the SDK retries it, and calling `Delete` again finishes it (deleting a deleted certificate changes
+nothing).
 
 When it is `ready`, `onboarding.Certificate.Holder` says whose signature it is: show its
 `CompanyName` as the company (the razón social; `nil` for a natural person) and `JobTitle` as the

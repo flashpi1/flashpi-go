@@ -5,16 +5,14 @@ package es
 
 import (
 	"fmt"
-	"github.com/flashpi1/flashpi-go"
 )
 
 // Block14 is go block 14 of README.md.
 func Block14() error {
-	var response flashpi.Response
-	document, err := client.Documents.Get(ctx, documentID, flashpi.WithResponseInto(&response))
+	certificate, err := client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)
 	if err != nil {
 		return err
 	}
-	fmt.Println(document.Status, response.StatusCode, response.RequestID)
+	fmt.Println(certificate.Status, certificate.DeletedAt) // deleted, y cuándo
 	return nil
 }
