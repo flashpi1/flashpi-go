@@ -7343,9 +7343,9 @@
           },
           "sendEmailByDefault": {
             "type": "boolean",
-            "example": true,
-            "description": "Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself.",
-            "default": true
+            "example": false,
+            "description": "Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself.",
+            "default": false
           }
         },
         "required": [
@@ -7476,8 +7476,8 @@
           },
           "sendEmailByDefault": {
             "type": "boolean",
-            "example": true,
-            "description": "Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself."
+            "example": false,
+            "description": "Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself."
           },
           "createdAt": {
             "type": "string",
@@ -7627,8 +7627,8 @@
           },
           "sendEmailByDefault": {
             "type": "boolean",
-            "example": true,
-            "description": "Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets `options.sendEmail` decides for itself."
+            "example": false,
+            "description": "Default of a document request's `options.sendEmail`: true emails every authorized document (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A request that sets `options.sendEmail` decides for itself."
           }
         },
         "description": "Fields to change; null clears an optional field. The RUC cannot be changed."
@@ -8641,7 +8641,7 @@
           },
           "sendEmailByDefault": {
             "type": "boolean",
-            "default": true,
+            "default": false,
             "description": "As in POST /v1/issuers."
           }
         },
@@ -8668,7 +8668,7 @@
         "properties": {
           "sendEmail": {
             "type": "boolean",
-            "description": "Email the authorized document (PDF and XML) to the counterparty, when it has an email address. Defaults to the issuer's `sendEmailByDefault` (true unless the issuer opted out).",
+            "description": "Email the authorized document (PDF and XML) to the counterparty, when it has an email address. Defaults to the issuer's `sendEmailByDefault` (false unless the issuer turned it on).",
             "example": true
           },
           "waitForAuthorization": {
@@ -9274,7 +9274,7 @@
               "failed"
             ],
             "example": "queued",
-            "description": "`not_requested` (opted out), `skipped` (no recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`."
+            "description": "`not_requested` (nobody asked for it), `skipped` (no recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`."
           },
           "deliveries": {
             "type": "array",

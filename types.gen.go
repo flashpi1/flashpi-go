@@ -324,7 +324,7 @@ type CompleteIssuerOnboarding struct {
 
 	Branding *IssuerBrandingInput `json:"branding,omitempty"`
 
-	// As in POST /v1/issuers. Default: true.
+	// As in POST /v1/issuers. Default: false.
 	SendEmailByDefault *bool `json:"sendEmailByDefault,omitempty"`
 }
 
@@ -531,8 +531,8 @@ type CreateIssuer struct {
 	Branding *IssuerBrandingInput `json:"branding,omitempty"`
 
 	// Default of a document request's `options.sendEmail`: true emails every authorized document
-	// (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets
-	// `options.sendEmail` decides for itself. Default: true.
+	// (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A
+	// request that sets `options.sendEmail` decides for itself. Default: false.
 	SendEmailByDefault *bool `json:"sendEmailByDefault,omitempty"`
 }
 
@@ -788,8 +788,8 @@ type DocumentEmail struct {
 	// Whether the email was requested.
 	Requested bool `json:"requested"`
 
-	// `not_requested` (opted out), `skipped` (no recipient), `queued` (sent once authorized), then
-	// `sent`, `delivered`, `bounced`, `complained` or `failed`.
+	// `not_requested` (nobody asked for it), `skipped` (no recipient), `queued` (sent once
+	// authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
 	Status DocumentEmailStatus `json:"status"`
 
 	Deliveries []DocumentEmailDelivery `json:"deliveries"`
@@ -843,9 +843,9 @@ const (
 	DocumentEmailDeliveryStatusFailed     DocumentEmailDeliveryStatus = "failed"
 )
 
-// DocumentEmailStatus is a value of the API. `not_requested` (opted out), `skipped` (no recipient),
-// `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
-// The API may add values: keep a default case.
+// DocumentEmailStatus is a value of the API. `not_requested` (nobody asked for it), `skipped` (no
+// recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or
+// `failed`. The API may add values: keep a default case.
 type DocumentEmailStatus string
 
 // The values of DocumentEmailStatus.
@@ -1064,7 +1064,8 @@ func (p *DocumentListParams) values() url.Values {
 // DocumentOptions: How Flashpi delivers the document once the SRI authorizes it.
 type DocumentOptions struct {
 	// Email the authorized document (PDF and XML) to the counterparty, when it has an email
-	// address. Defaults to the issuer's `sendEmailByDefault` (true unless the issuer opted out).
+	// address. Defaults to the issuer's `sendEmailByDefault` (false unless the issuer turned it
+	// on).
 	SendEmail *bool `json:"sendEmail,omitempty"`
 
 	// Sync mode: wait for the SRI before answering. The response is 200 with the document once it
@@ -1881,8 +1882,8 @@ type Issuer struct {
 	Branding IssuerBranding `json:"branding"`
 
 	// Default of a document request's `options.sendEmail`: true emails every authorized document
-	// (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets
-	// `options.sendEmail` decides for itself.
+	// (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A
+	// request that sets `options.sendEmail` decides for itself.
 	SendEmailByDefault bool `json:"sendEmailByDefault"`
 
 	// Format: date-time.
@@ -2643,8 +2644,8 @@ type UpdateIssuer struct {
 	Branding *IssuerBrandingInput `json:"branding,omitempty"`
 
 	// Default of a document request's `options.sendEmail`: true emails every authorized document
-	// (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets
-	// `options.sendEmail` decides for itself.
+	// (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A
+	// request that sets `options.sendEmail` decides for itself.
 	SendEmailByDefault *bool `json:"sendEmailByDefault,omitempty"`
 }
 
