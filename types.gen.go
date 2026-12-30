@@ -191,6 +191,8 @@ const (
 	CertificateEventTypeCertificateRevoked     CertificateEventType = "certificate.revoked"
 	CertificateEventTypeCertificateReactivated CertificateEventType = "certificate.reactivated"
 	CertificateEventTypeCertificateDeleted     CertificateEventType = "certificate.deleted"
+	CertificateEventTypeCertificateExpiring    CertificateEventType = "certificate.expiring"
+	CertificateEventTypeCertificateExpired     CertificateEventType = "certificate.expired"
 )
 
 // CertificateListParams holds the query of certificatesList (GET
@@ -280,6 +282,112 @@ const (
 	CertificateStatusDeleted    CertificateStatus = "deleted"
 )
 
+// CertificateUploadAuthorization: What the person who uploaded the certificate authorized, by
+// ticking it on the page of the link.
+type CertificateUploadAuthorization struct {
+	// Format: date-time.
+	AcceptedAt time.Time `json:"acceptedAt"`
+
+	// Version of the text: the day it changed.
+	Version string `json:"version"`
+
+	// The exact text they accepted.
+	Text string `json:"text"`
+
+	// IP address they accepted it from; null when it is not known.
+	IPAddress *string `json:"ipAddress"`
+}
+
+// CertificateUploadLink: A link you share with the holder of an issuer's signature, who uploads the
+// .p12 and its password on a Flashpi page. It works 7 days and until a certificate uploaded with it
+// is accepted.
+type CertificateUploadLink struct {
+	// Format: uuid.
+	ID string `json:"id"`
+
+	// Format: uuid.
+	IssuerID string `json:"issuerId"`
+
+	// Mode the uploaded certificate serves: the one of the API key that created it.
+	Environment Environment `json:"environment"`
+
+	// `active`: it takes an upload. `verifying`: the last upload is being checked. `used`: its
+	// certificate was accepted. `expired`: its 7 days ended. `revoked`: you revoked it or created
+	// another one for the same issuer and mode. `attempts_exhausted`: every upload it allowed was
+	// rejected.
+	Status CertificateUploadLinkStatus `json:"status"`
+
+	// The address to share. Only the response that creates the link has it: afterwards it is null,
+	// also in a retry with the same Idempotency-Key, because Flashpi does not keep it. If you lose
+	// it, create another link. Format: uri.
+	URL *string `json:"url"`
+
+	// Uploads left, of 10. A wrong password uses one.
+	AttemptsLeft int `json:"attemptsLeft"`
+
+	// The certificate of the last upload, accepted or not: read it with GET
+	// /v1/issuers/{issuerId}/certificates/{id}. Null while nobody has uploaded one. Format: uuid.
+	CertificateID *string `json:"certificateId"`
+
+	// The authorization given with the last upload.
+	Authorization *CertificateUploadAuthorization `json:"authorization"`
+
+	// Format: date-time.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Format: date-time.
+	UsedAt *time.Time `json:"usedAt"`
+
+	// Format: date-time.
+	RevokedAt *time.Time `json:"revokedAt"`
+
+	// Format: date-time.
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// CertificateUploadLinkListParams holds the query of certificateUploadLinksList (GET
+// /v1/issuers/{issuerId}/certificate-upload-links). Nil members are not sent. Limit is the size of
+// each page: List walks every page, so break out of the loop to stop early.
+type CertificateUploadLinkListParams struct {
+	// Maximum number of items to return. Default: 20.
+	Limit *int
+
+	// The `pagination.nextCursor` of the previous page. Omit it for the first page.
+	Cursor *string
+}
+
+// values is the query string of p, without the members that are nil.
+func (p *CertificateUploadLinkListParams) values() url.Values {
+	query := url.Values{}
+	if p == nil {
+		return query
+	}
+	if p.Limit != nil {
+		query.Set("limit", strconv.Itoa(*p.Limit))
+	}
+	if p.Cursor != nil {
+		query.Set("cursor", *p.Cursor)
+	}
+	return query
+}
+
+// CertificateUploadLinkStatus is a value of the API. `active`: it takes an upload. `verifying`: the
+// last upload is being checked. `used`: its certificate was accepted. `expired`: its 7 days ended.
+// `revoked`: you revoked it or created another one for the same issuer and mode.
+// `attempts_exhausted`: every upload it allowed was rejected. The API may add values: keep a
+// default case.
+type CertificateUploadLinkStatus string
+
+// The values of CertificateUploadLinkStatus.
+const (
+	CertificateUploadLinkStatusActive            CertificateUploadLinkStatus = "active"
+	CertificateUploadLinkStatusVerifying         CertificateUploadLinkStatus = "verifying"
+	CertificateUploadLinkStatusUsed              CertificateUploadLinkStatus = "used"
+	CertificateUploadLinkStatusExpired           CertificateUploadLinkStatus = "expired"
+	CertificateUploadLinkStatusRevoked           CertificateUploadLinkStatus = "revoked"
+	CertificateUploadLinkStatusAttemptsExhausted CertificateUploadLinkStatus = "attempts_exhausted"
+)
+
 // CertificateWarning: Something to fix about an accepted certificate that does not stop it signing.
 type CertificateWarning struct {
 	// `ruc_mismatch`: a test certificate that is not for the issuer's RUC. It signs test documents
@@ -324,7 +432,7 @@ type CompleteIssuerOnboarding struct {
 
 	Branding *IssuerBrandingInput `json:"branding,omitempty"`
 
-	// As in POST /v1/issuers. Default: true.
+	// As in POST /v1/issuers. Default: false.
 	SendEmailByDefault *bool `json:"sendEmailByDefault,omitempty"`
 }
 
@@ -531,8 +639,8 @@ type CreateIssuer struct {
 	Branding *IssuerBrandingInput `json:"branding,omitempty"`
 
 	// Default of a document request's `options.sendEmail`: true emails every authorized document
-	// (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets
-	// `options.sendEmail` decides for itself. Default: true.
+	// (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A
+	// request that sets `options.sendEmail` decides for itself. Default: false.
 	SendEmailByDefault *bool `json:"sendEmailByDefault,omitempty"`
 }
 
@@ -788,8 +896,8 @@ type DocumentEmail struct {
 	// Whether the email was requested.
 	Requested bool `json:"requested"`
 
-	// `not_requested` (opted out), `skipped` (no recipient), `queued` (sent once authorized), then
-	// `sent`, `delivered`, `bounced`, `complained` or `failed`.
+	// `not_requested` (nobody asked for it), `skipped` (no recipient), `queued` (sent once
+	// authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
 	Status DocumentEmailStatus `json:"status"`
 
 	Deliveries []DocumentEmailDelivery `json:"deliveries"`
@@ -843,9 +951,9 @@ const (
 	DocumentEmailDeliveryStatusFailed     DocumentEmailDeliveryStatus = "failed"
 )
 
-// DocumentEmailStatus is a value of the API. `not_requested` (opted out), `skipped` (no recipient),
-// `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or `failed`.
-// The API may add values: keep a default case.
+// DocumentEmailStatus is a value of the API. `not_requested` (nobody asked for it), `skipped` (no
+// recipient), `queued` (sent once authorized), then `sent`, `delivered`, `bounced`, `complained` or
+// `failed`. The API may add values: keep a default case.
 type DocumentEmailStatus string
 
 // The values of DocumentEmailStatus.
@@ -1064,7 +1172,8 @@ func (p *DocumentListParams) values() url.Values {
 // DocumentOptions: How Flashpi delivers the document once the SRI authorizes it.
 type DocumentOptions struct {
 	// Email the authorized document (PDF and XML) to the counterparty, when it has an email
-	// address. Defaults to the issuer's `sendEmailByDefault` (true unless the issuer opted out).
+	// address. Defaults to the issuer's `sendEmailByDefault` (false unless the issuer turned it
+	// on).
 	SendEmail *bool `json:"sendEmail,omitempty"`
 
 	// Sync mode: wait for the SRI before answering. The response is 200 with the document once it
@@ -1329,6 +1438,8 @@ const (
 	EnabledEventCertificateRevoked           EnabledEvent = "certificate.revoked"
 	EnabledEventCertificateReactivated       EnabledEvent = "certificate.reactivated"
 	EnabledEventCertificateDeleted           EnabledEvent = "certificate.deleted"
+	EnabledEventCertificateExpiring          EnabledEvent = "certificate.expiring"
+	EnabledEventCertificateExpired           EnabledEvent = "certificate.expired"
 	EnabledEventDocumentRIDEGenerated        EnabledEvent = "document.ride.generated"
 	EnabledEventDocumentRIDEFailed           EnabledEvent = "document.ride.failed"
 	EnabledEventDocumentEmailSent            EnabledEvent = "document.email.sent"
@@ -1531,7 +1642,7 @@ func decodeEvent(data []byte) (Event, error) {
 	switch head.Discriminant {
 	case "invoice.authorized", "invoice.rejected", "purchase_settlement.authorized", "purchase_settlement.rejected", "credit_note.authorized", "credit_note.rejected", "debit_note.authorized", "debit_note.rejected", "waybill.authorized", "waybill.rejected", "withholding.authorized", "withholding.rejected", "document.ride.generated", "document.ride.failed", "document.email.sent", "document.email.delivered", "document.email.bounced", "document.email.complained", "document.email.failed":
 		event = new(DocumentEvent)
-	case "certificate.verified", "certificate.pending", "certificate.blocked", "certificate.revoked", "certificate.reactivated", "certificate.deleted":
+	case "certificate.verified", "certificate.pending", "certificate.blocked", "certificate.revoked", "certificate.reactivated", "certificate.deleted", "certificate.expiring", "certificate.expired":
 		event = new(CertificateEvent)
 	case "account.email_paused", "account.email_resumed":
 		event = new(AccountEvent)
@@ -1619,6 +1730,8 @@ const (
 	EventTypeCertificateRevoked           EventType = "certificate.revoked"
 	EventTypeCertificateReactivated       EventType = "certificate.reactivated"
 	EventTypeCertificateDeleted           EventType = "certificate.deleted"
+	EventTypeCertificateExpiring          EventType = "certificate.expiring"
+	EventTypeCertificateExpired           EventType = "certificate.expired"
 	EventTypeDocumentRIDEGenerated        EventType = "document.ride.generated"
 	EventTypeDocumentRIDEFailed           EventType = "document.ride.failed"
 	EventTypeDocumentEmailSent            EventType = "document.email.sent"
@@ -1881,8 +1994,8 @@ type Issuer struct {
 	Branding IssuerBranding `json:"branding"`
 
 	// Default of a document request's `options.sendEmail`: true emails every authorized document
-	// (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets
-	// `options.sendEmail` decides for itself.
+	// (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A
+	// request that sets `options.sendEmail` decides for itself.
 	SendEmailByDefault bool `json:"sendEmailByDefault"`
 
 	// Format: date-time.
@@ -2643,8 +2756,8 @@ type UpdateIssuer struct {
 	Branding *IssuerBrandingInput `json:"branding,omitempty"`
 
 	// Default of a document request's `options.sendEmail`: true emails every authorized document
-	// (RIDE PDF and XML) to its buyer, false opts the issuer out. A request that sets
-	// `options.sendEmail` decides for itself.
+	// (RIDE PDF and XML) to its buyer, false emails only the documents whose request asks for it. A
+	// request that sets `options.sendEmail` decides for itself.
 	SendEmailByDefault *bool `json:"sendEmailByDefault,omitempty"`
 }
 

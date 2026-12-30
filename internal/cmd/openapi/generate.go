@@ -31,6 +31,7 @@ var structureKeywords = map[string]bool{
 // gets <OperationID>Params.
 var paramsNames = map[string]string{
 	"certificatesList":               "CertificateListParams",
+	"certificateUploadLinksList":     "CertificateUploadLinkListParams",
 	"documentsList":                  "DocumentListParams",
 	"emissionPointsList":             "EmissionPointListParams",
 	"establishmentsList":             "EstablishmentListParams",
@@ -53,7 +54,8 @@ var eventTypes = []string{
 	"debit_note.authorized", "debit_note.rejected", "waybill.authorized", "waybill.rejected",
 	"withholding.authorized", "withholding.rejected", "certificate.verified",
 	"certificate.pending", "certificate.blocked", "certificate.revoked",
-	"certificate.reactivated", "certificate.deleted", "document.ride.generated",
+	"certificate.reactivated", "certificate.deleted", "certificate.expiring",
+	"certificate.expired", "document.ride.generated",
 	"document.ride.failed", "document.email.sent", "document.email.delivered",
 	"document.email.bounced", "document.email.complained", "document.email.failed",
 	"account.email_paused", "account.email_resumed", "export.completed", "export.failed",
@@ -73,7 +75,7 @@ var sharedEnums = []sharedSet{
 	{"EnabledEvent", append(slices.Clone(eventTypes), "*"),
 		[]string{"CreateWebhookEndpoint.enabledEvents.items", "UpdateWebhookEndpoint.enabledEvents.items", "WebhookEndpoint.enabledEvents.items"}},
 	{"Environment", []string{"test", "live"},
-		[]string{"AccountEmailSending.environment", "AccountEvent.environment", "Certificate.environment", "CertificateEvent.environment", "Document.environment", "DocumentEvent.environment", "EventThin.environment", "Export.environment", "ExportEvent.environment", "ProblemDetails.environment", "WebhookEndpoint.environment", "WebhookEndpointVerificationEvent.environment"}},
+		[]string{"AccountEmailSending.environment", "AccountEvent.environment", "Certificate.environment", "CertificateEvent.environment", "CertificateUploadLink.environment", "Document.environment", "DocumentEvent.environment", "EventThin.environment", "Export.environment", "ExportEvent.environment", "ProblemDetails.environment", "WebhookEndpoint.environment", "WebhookEndpointVerificationEvent.environment"}},
 	{"EventType", eventTypes,
 		[]string{"EventThin.type", "WebhookDelivery.eventType", "WebhookDeliveryDetail.eventType", "webhookEndpointsDeliveriesList.eventType", "eventsList.type"}},
 	{"ExportStatus", []string{"queued", "processing", "completed", "failed", "expired"},
