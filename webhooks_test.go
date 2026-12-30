@@ -80,6 +80,8 @@ func TestUnwrapWebhookOfEveryKind(t *testing.T) {
 		{`{"id":"e5","type":"issuer.created","environment":"test","createdAt":"2026-11-13T12:00:00Z","data":{"x":1}}`, "*flashpi.UnknownEvent"},
 		{` {"id":"e6","type":"document.email.sent","environment":"test","createdAt":"2026-11-13T12:00:00Z","data":{"id":"d"}} `, "*flashpi.DocumentEvent"},
 		{`{"id":"e7","type":"certificate.deleted","environment":"live","createdAt":"2026-11-13T12:00:00Z","data":{"id":"cert-1","status":"deleted"}}`, "*flashpi.CertificateEvent"},
+		{`{"id":"e9","type":"certificate.expiring","environment":"live","createdAt":"2026-12-30T12:00:00Z","data":{"id":"cert-1","status":"accepted","validUntil":"2027-01-29T12:00:00Z"}}`, "*flashpi.CertificateEvent"},
+		{`{"id":"e10","type":"certificate.expired","environment":"live","createdAt":"2026-12-30T12:00:00Z","data":{"id":"cert-1","status":"accepted"}}`, "*flashpi.CertificateEvent"},
 		{`{"id":"e8","type":"export.completed","environment":"test","createdAt":"2026-11-13T12:00:00Z","data":{"id":"exp-1","status":"completed"}}`, "*flashpi.ExportEvent"},
 	}
 	for _, tc := range cases {

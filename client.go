@@ -172,7 +172,8 @@ func newClient(e *engine) *Client {
 				engine:         e,
 				EmissionPoints: &EmissionPointService{e},
 			},
-			Certificates: &CertificateService{e},
+			Certificates:           &CertificateService{e},
+			CertificateUploadLinks: &CertificateUploadLinkService{e},
 		},
 		IssuerOnboardings: &IssuerOnboardingService{e},
 		WebhookEndpoints: &WebhookEndpointService{

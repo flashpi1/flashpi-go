@@ -5,7 +5,7 @@ Ecuador's SRI.
 
 [Español](https://github.com/flashpi1/flashpi-go/blob/main/README.md)
 
-- The 50 operations of the API: the six document types, documents (XML, RIDE PDF, email, bulk
+- The 54 operations of the API: the six document types, documents (XML, RIDE PDF, email, bulk
   exports), issuers with establishments, emission points and .p12 certificates, webhooks and
   events.
 - Structs generated from the API's OpenAPI document, so your editor and the compiler know every
@@ -517,6 +517,30 @@ key the API answers 403 `live_key_required`, as it does when you change the issu
 establishments or its emission points.
 `client.Issuers.Certificates.Upload(ctx, issuerID, flashpi.CertificateUpload{...})`, instead,
 uploads a certificate for the mode of the key you use only (test or live).
+
+To **ask the holder for the signature** (a worker, a customer) without the .p12 or its password
+going through your servers, create a link for the issuer and share it:
+
+```go
+link, err := client.Issuers.CertificateUploadLinks.Create(ctx, issuerID)
+if err != nil {
+	return err
+}
+if link.URL != nil {
+	fmt.Println(*link.URL) // share it: only this response has it
+}
+```
+
+That person uploads the signature on a Flashpi page, with no user, and accepts an authorization you
+can read later in `Authorization`. The link works 7 days and for one signature of that issuer's
+RUC, in the mode of your key, and creating another one revokes it. Flashpi does not keep `URL`: it
+is `nil` in `Get` and `List`, and also when the response was lost and the SDK retried. In that
+case, create another link. `Get` tells you its `Status`, and `Revoke` revokes it. When the
+signature is accepted you receive `certificate.verified` or `certificate.pending`.
+
+Flashpi tells you before a **signature expires**: the `certificate.expiring` event comes 30 and 7
+days before, and `certificate.expired` when it expires. `Data.ValidUntil` is the date. There is no
+notice when the issuer already has another signature that lasts longer.
 
 An accepted certificate may carry `Warnings`: `ruc_mismatch`
 (`flashpi.CertificateWarningCodeRUCMismatch`) marks a test certificate that is not for the

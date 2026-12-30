@@ -5,7 +5,7 @@ Ecuador, para Go.
 
 [English](https://github.com/flashpi1/flashpi-go/blob/main/README.en.md)
 
-- Las 50 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo,
+- Las 54 operaciones de la API: los seis comprobantes, documentos (XML, RIDE en PDF, correo,
   exportación masiva), emisores con establecimientos, puntos de emisión y certificados .p12,
   webhooks y eventos.
 - Structs generados del documento OpenAPI de la API: tu editor y el compilador conocen cada
@@ -514,6 +514,30 @@ agrega el certificado. Si el emisor ya tiene documentos de producción, usa una 
 emisor, sus establecimientos o sus puntos de emisión. En cambio,
 `client.Issuers.Certificates.Upload(ctx, issuerID, flashpi.CertificateUpload{...})` sube un
 certificado solo para el modo de la clave que usas (pruebas o producción).
+
+Para **pedirle la firma a su titular** (un trabajador, un cliente) sin que el .p12 ni la contraseña
+pasen por tus servidores, crea un enlace del emisor y compártelo:
+
+```go
+link, err := client.Issuers.CertificateUploadLinks.Create(ctx, issuerID)
+if err != nil {
+	return err
+}
+if link.URL != nil {
+	fmt.Println(*link.URL) // compártelo: solo viene en esta respuesta
+}
+```
+
+Esa persona sube su firma en una página de Flashpi, sin crear un usuario, y acepta una autorización
+que puedes leer después en `Authorization`. El enlace dura 7 días, sirve para una firma del RUC de
+ese emisor, en el modo de tu clave, y crear otro anula el anterior. Flashpi no guarda `URL`: es
+`nil` en `Get` y `List`, y también si se perdió la respuesta y el SDK reintentó. En ese caso, crea
+otro enlace. `Get` te dice su `Status` y `Revoke` lo anula. Cuando se acepta la firma recibes
+`certificate.verified` o `certificate.pending`.
+
+Flashpi te avisa antes de que **venza una firma**: el evento `certificate.expiring` llega 30 y 7
+días antes, y `certificate.expired` cuando vence. `Data.ValidUntil` es la fecha. No hay aviso si el
+emisor ya tiene otra firma que dura más.
 
 Un certificado aceptado puede traer avisos en `Warnings`: `ruc_mismatch`
 (`flashpi.CertificateWarningCodeRUCMismatch`) marca un certificado de pruebas que no es del RUC

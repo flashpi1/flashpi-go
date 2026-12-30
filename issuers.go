@@ -17,6 +17,9 @@ type IssuerService struct {
 
 	// Certificates manages the .p12 certificates of an issuer.
 	Certificates *CertificateService
+	// CertificateUploadLinks manages the links that let the holder of an issuer's signature
+	// upload it on a Flashpi page.
+	CertificateUploadLinks *CertificateUploadLinkService
 }
 
 // Create creates an issuer. To start from its .p12 instead, see client.IssuerOnboardings.
@@ -283,4 +286,66 @@ func remove(ctx context.Context, e *engine, options []RequestOption, template st
 		return err
 	}
 	return e.do(ctx, &operation{method: http.MethodDelete, path: path, accept: jsonAccept}, options, nil)
+}
+
+// CertificateUploadLinkService manages the links you share with the holder of an issuer's
+// signature, who uploads the .p12 and its password on a Flashpi page, with no user: neither goes
+// through your servers. See client.Issuers.CertificateUploadLinks.
+type CertificateUploadLinkService struct{ engine *engine }
+
+// Create creates a link for the issuer, for the mode of the API key (test or live), and revokes
+// the one that was open for the same issuer and mode. It works 7 days and until a certificate
+// uploaded with it is accepted, which must be for the issuer's RUC; the holder has 10 uploads.
+//
+// Share its URL yourself: Flashpi writes to nobody. Only this response has it, and Flashpi does
+// not keep it. So URL is nil when the SDK retried because the first response was lost (the retry
+// sends the same Idempotency-Key), and in Get and List: create another link then.
+func (s *CertificateUploadLinkService) Create(ctx context.Context, issuerID string, options ...RequestOption) (*CertificateUploadLink, error) {
+	return create[CertificateUploadLink](ctx, s.engine, options, nil, "/v1/issuers/{}/certificate-upload-links", issuerID)
+}
+
+func (s *CertificateUploadLinkService) lister(issuerID string, params *CertificateUploadLinkListParams, options []RequestOption) (*lister[*CertificateUploadLink], error) {
+	path, err := pathOf("/v1/issuers/{}/certificate-upload-links", issuerID)
+	if err != nil {
+		return nil, err
+	}
+	return newLister(s.engine, path, params.values(), options, decodeStruct[CertificateUploadLink]), nil
+}
+
+// List walks the links of an issuer, newest first, reading the pages as it goes. params may be
+// nil.
+func (s *CertificateUploadLinkService) List(ctx context.Context, issuerID string, params *CertificateUploadLinkListParams, options ...RequestOption) iter.Seq2[*CertificateUploadLink, error] {
+	l, err := s.lister(issuerID, params, options)
+	if err != nil {
+		return failedList[*CertificateUploadLink](err)
+	}
+	return l.all(ctx)
+}
+
+// ListPage reads the first page of an issuer's links, newest first; NextPage reads the next one.
+// params may be nil.
+func (s *CertificateUploadLinkService) ListPage(ctx context.Context, issuerID string, params *CertificateUploadLinkListParams, options ...RequestOption) (*Page[*CertificateUploadLink], error) {
+	l, err := s.lister(issuerID, params, options)
+	if err != nil {
+		return nil, err
+	}
+	return l.page(ctx, "")
+}
+
+// Get retrieves a link: its Status, the certificate of its last upload (CertificateID) and the
+// Authorization the holder accepted. To follow it without asking, listen to the events
+// certificate.verified and certificate.pending.
+func (s *CertificateUploadLinkService) Get(ctx context.Context, issuerID, linkID string, options ...RequestOption) (*CertificateUploadLink, error) {
+	return get[CertificateUploadLink](ctx, s.engine, options, "/v1/issuers/{}/certificate-upload-links/{}", issuerID, linkID)
+}
+
+// Revoke revokes a link at once and returns it. A certificate that is already being verified goes
+// on.
+func (s *CertificateUploadLinkService) Revoke(ctx context.Context, issuerID, linkID string, options ...RequestOption) (*CertificateUploadLink, error) {
+	path, err := pathOf("/v1/issuers/{}/certificate-upload-links/{}", issuerID, linkID)
+	if err != nil {
+		return nil, err
+	}
+	op := &operation{method: http.MethodDelete, path: path, accept: jsonAccept, answersDeleted: true}
+	return fetch[CertificateUploadLink](ctx, s.engine, op, options)
 }
