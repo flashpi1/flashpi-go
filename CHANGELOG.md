@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/flashpi1/flashpi-go/compare/v0.3.1...v0.4.0) (2026-12-30)
+
+
+### Features
+
+* links to ask an issuer's holder for the signature, and the events before it expires ([5ffb65c](https://github.com/flashpi1/flashpi-go/commit/5ffb65c469caf2294a8aaf663d2cf03a17a34033))
+* links to ask an issuer's holder for the signature, and the events before it expires ([f77ba27](https://github.com/flashpi1/flashpi-go/commit/f77ba27cda24571c2231dbcd98cbe0659b2de3db))
+
 ## [0.3.1](https://github.com/flashpi1/flashpi-go/compare/v0.3.0...v0.3.1) (2026-12-03)
 
 
