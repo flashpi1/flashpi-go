@@ -4,18 +4,15 @@
 package es
 
 import (
-	"github.com/flashpi1/flashpi-go"
+	"fmt"
 )
 
 // Block15 is go block 15 of README.md.
 func Block15() error {
-	_, err := client.Issuers.Update(ctx, issuerID, flashpi.UpdateIssuer{
-		TradeName:          flashpi.Null[string](), // borra el nombre comercial
-		SendEmailByDefault: new(false),
-		Branding:           &flashpi.IssuerBrandingInput{BrandColor: flashpi.NullableOf("#0C160D")},
-	})
+	certificate, err := client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)
 	if err != nil {
 		return err
 	}
+	fmt.Println(certificate.Status, certificate.DeletedAt) // deleted, y cuándo
 	return nil
 }

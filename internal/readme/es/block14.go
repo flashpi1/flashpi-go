@@ -9,10 +9,12 @@ import (
 
 // Block14 is go block 14 of README.md.
 func Block14() error {
-	certificate, err := client.Issuers.Certificates.Delete(ctx, issuerID, certificateID)
+	link, err := client.Issuers.CertificateUploadLinks.Create(ctx, issuerID)
 	if err != nil {
 		return err
 	}
-	fmt.Println(certificate.Status, certificate.DeletedAt) // deleted, y cuándo
+	if link.URL != nil {
+		fmt.Println(*link.URL) // compártelo: solo viene en esta respuesta
+	}
 	return nil
 }

@@ -149,6 +149,18 @@ var sdkOperations = map[string]sdkOperation{
 	"certificatesGet": func(ctx context.Context, c *Client) (any, error) {
 		return c.Issuers.Certificates.Get(ctx, "id1", "id2")
 	},
+	"certificateUploadLinksCreate": func(ctx context.Context, c *Client) (any, error) {
+		return c.Issuers.CertificateUploadLinks.Create(ctx, "id1")
+	},
+	"certificateUploadLinksList": func(ctx context.Context, c *Client) (any, error) {
+		return c.Issuers.CertificateUploadLinks.ListPage(ctx, "id1", nil)
+	},
+	"certificateUploadLinksGet": func(ctx context.Context, c *Client) (any, error) {
+		return c.Issuers.CertificateUploadLinks.Get(ctx, "id1", "id2")
+	},
+	"certificateUploadLinksRevoke": func(ctx context.Context, c *Client) (any, error) {
+		return c.Issuers.CertificateUploadLinks.Revoke(ctx, "id1", "id2")
+	},
 	"certificatesDelete": func(ctx context.Context, c *Client) (any, error) {
 		return c.Issuers.Certificates.Delete(ctx, "id1", "id2")
 	},
@@ -245,8 +257,8 @@ var pathParameter = regexp.MustCompile(`\{[^}]+\}`)
 
 func TestEveryOperationOfTheContractHasAMethod(t *testing.T) {
 	contract := loadContract(t)
-	if len(contract) != 50 {
-		t.Errorf("the contract has %d operations, not 50", len(contract))
+	if len(contract) != 54 {
+		t.Errorf("the contract has %d operations, not 54", len(contract))
 	}
 	for id := range contract {
 		if sdkOperations[id] == nil {
